@@ -1,0 +1,6 @@
+# Prose and records keep the formatting they were written with.
+*.md
+course/
+community_contributions/
+docs/
+package-lock.json

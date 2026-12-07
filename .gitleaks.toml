@@ -1,0 +1,7 @@
+# gitleaks' own rules, plus one exception: .env is where local keys belong, and git ignores it.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The git-ignored .env"
+paths = ['''^\.env$''']

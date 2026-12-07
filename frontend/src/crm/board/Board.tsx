@@ -15,6 +15,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -86,6 +87,21 @@ function heightOfPlace(slots: Slot[], place: number): number {
   return (middle(slots[place - 1]) + middle(slots[place])) / 2;
 }
 
+/** The column's slots, measured the first time they're needed in a drag. */
+function cachedSlots(cache: Map<Stage, Slot[]>, stage: Stage, list: HTMLDivElement, skipId: number): Slot[] {
+  let measured = cache.get(stage);
+  if (!measured) {
+    measured = measureColumn(list, skipId);
+    cache.set(stage, measured);
+  }
+  return measured;
+}
+
+/** The deal just below this one in its column, if any. */
+function idAfter(column: Deal[], dealId: number): number | null {
+  return column[column.findIndex((deal) => deal.id === dealId) + 1]?.id ?? null;
+}
+
 /** The first card whose middle is below y: the moved card goes just above it. */
 function dropPoint(slots: Slot[], y: number): { beforeId: number | null; place: number } {
   let low = 0;
@@ -129,8 +145,11 @@ function Columns({
   // which took 160ms at 500 deals.
   const [armedId, setArmedId] = useState<number | null>(null);
   const { listeners, setNodeRef } = useDraggable({ id: armedId ?? NO_DEAL, disabled: armedId === null });
+  // Read after arm's flushSync, which runs layout effects, so it holds the armed card's listeners.
   const listenersRef = useRef(listeners);
-  listenersRef.current = listeners;
+  useLayoutEffect(() => {
+    listenersRef.current = listeners;
+  });
 
   function arm(target: EventTarget): boolean {
     const card = (target as HTMLElement).closest<HTMLElement>("[data-deal-id]");
@@ -148,8 +167,10 @@ function Columns({
     if (KEYBOARD_CODES.start.includes(event.code) && arm(event.target)) listenersRef.current?.onKeyDown?.(event);
   }
 
+  // Presentation only: the handlers catch events that bubble up from the cards.
   return (
     <div
+      role="presentation"
       onPointerDown={handlePointerDown}
       onKeyDown={handleKeyDown}
       data-dragging={draggingId !== null}
@@ -198,7 +219,9 @@ export function Board({ deals, today, onMove, onAdd }: Props) {
   }, []);
 
   const columnsRef = useRef(columns);
-  columnsRef.current = columns;
+  useLayoutEffect(() => {
+    columnsRef.current = columns;
+  });
 
   /**
    * Up and down step between the places in a column, rather than by a fixed
@@ -224,18 +247,9 @@ export function Board({ deals, today, onMove, onAdd }: Props) {
     const list = stage ? lists.current.get(stage) : undefined;
     if (!stage || !list) return undefined;
 
-    let measured = slots.current.get(stage);
-    if (!measured) {
-      measured = measureColumn(list, dealId);
-      slots.current.set(stage, measured);
-    }
-
+    const measured = cachedSlots(slots.current, stage, list, dealId);
     const current = dropRef.current;
-    const nextId = () => {
-      const column = columnsRef.current[stage];
-      return column[column.findIndex((deal) => deal.id === dealId) + 1]?.id ?? null;
-    };
-    const beforeId = current ? current.beforeId : nextId();
+    const beforeId = current ? current.beforeId : idAfter(columnsRef.current[stage], dealId);
     const place = beforeId === null ? measured.length : measured.findIndex((slot) => slot.id === beforeId);
     const target = Math.max(0, Math.min(measured.length, place + (event.code === "ArrowDown" ? 1 : -1)));
 
@@ -273,11 +287,7 @@ export function Board({ deals, today, onMove, onAdd }: Props) {
     if (!over || !list || !rect) return null;
     setStep(rect.height + CARD_GAP);
     const stage = over.id as Stage;
-    let measured = slots.current.get(stage);
-    if (!measured) {
-      measured = measureColumn(list, active.id as number);
-      slots.current.set(stage, measured);
-    }
+    const measured = cachedSlots(slots.current, stage, list, active.id as number);
     const y = rect.top + rect.height / 2 - list.getBoundingClientRect().top + list.scrollTop;
     return { stage, ...dropPoint(measured, y) };
   }
@@ -307,9 +317,7 @@ export function Board({ deals, today, onMove, onAdd }: Props) {
     const deal = deals.find((item) => item.id === dealId);
     if (!target || !deal) return finish();
 
-    const column = columns[deal.stage];
-    const next = column[column.findIndex((item) => item.id === dealId) + 1]?.id ?? null;
-    if (deal.stage === target.stage && next === target.beforeId) return finish();
+    if (deal.stage === target.stage && idAfter(columns[deal.stage], dealId) === target.beforeId) return finish();
 
     // The gap stays open until the new order arrives, a tick later. Closing it now
     // would show the card back in its old place for a frame.
@@ -318,7 +326,9 @@ export function Board({ deals, today, onMove, onAdd }: Props) {
     setLandedId(dealId);
   }
 
-  useLayoutEffect(settle, [deals]);
+  // The new order has arrived, so the gap can close.
+  const settleOnNewOrder = useEffectEvent(settle);
+  useLayoutEffect(() => settleOnNewOrder(), [deals]);
 
   useEffect(() => {
     if (landedId === null) return;
@@ -339,7 +349,8 @@ export function Board({ deals, today, onMove, onAdd }: Props) {
       onDragCancel={finish}
     >
       <p id="board-instructions" className="sr-only">
-        Press Space to pick up a deal, use the arrow keys to move it, and press Space to drop it. Press Enter to open it.
+        Press Space to pick up a deal, use the arrow keys to move it, and press Space to drop it. Press Enter to open
+        it.
       </p>
       <Columns
         columns={columns}
@@ -353,9 +364,7 @@ export function Board({ deals, today, onMove, onAdd }: Props) {
         onAdd={onAdd}
         listRef={listRef}
       />
-      <DragOverlay dropAnimation={null}>
-        {activeDeal && <DealCardLifted deal={activeDeal} today={today} />}
-      </DragOverlay>
+      <DragOverlay dropAnimation={null}>{activeDeal && <DealCardLifted deal={activeDeal} today={today} />}</DragOverlay>
     </DndContext>
   );
 }

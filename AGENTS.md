@@ -16,10 +16,10 @@ A change that alters what Accountable does or how it's built updates `docs/spec.
 
 Update `docs/STATUS.md` when you finish a piece of work
 
-## Testing
+## Checks and tests
 
-Run `npm test` from the project root before calling any work finished, and fix failures until it passes.
+Run `npm run check` from the project root before calling any work finished, and fix failures until it passes. Fix what a check finds rather than loosening its rule, and ask the project owner before changing a rule.
 
-It runs the type check, the backend unit tests (pytest), the frontend unit tests (Vitest) and the end-to-end tests (Playwright), ends with a summary, and exits with an error if any of them failed. It takes about two minutes on 10 cores, and uses its own temporary databases. It picks the number of end-to-end workers from the machine's cores and memory. `ACCOUNTABLE_TEST_WORKERS=2 npm test` sets it by hand.
+It runs Prettier and ESLint, ruff format and ruff check, a complexity limit of 15 per function, ty, and gitleaks across the repo, then `npm test`: the type check, the backend unit tests (pytest), the frontend unit tests (Vitest), each with at least 80% coverage, and the end-to-end tests (Playwright). It ends with a summary, and exits with an error if any of them failed. `npm run check:quick` does the same without the end-to-end tests, and `npm run format` fixes the formatting. It takes about two minutes on 10 cores, and uses its own temporary databases. It picks the number of end-to-end workers from the machine's cores and memory. `ACCOUNTABLE_TEST_WORKERS=2 npm test` sets it by hand.
 
 Pytest and Playwright refuse to start on their own, because `npm test` is what sets up those databases.

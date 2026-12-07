@@ -4,16 +4,23 @@
 // 2. The end-to-end tests, on as many workers as this machine can run well.
 // 3. The speed tests, alone, because their timings need a quiet machine.
 //
+// npm run check adds --check, which puts formatting, lint, types and secrets into
+// the first stage. check:quick also adds --quick, which stops after the first stage.
+//
 // The database path is chosen here, once, because Playwright reads its config again
 // in every worker: a path made there would differ between the servers and the resets.
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { availableParallelism, tmpdir, totalmem } from "node:os";
 import path from "node:path";
 
 import { ROOT, setup, start } from "./setup.mjs";
 import { chooseWorkers } from "./test-plan.mjs";
 import { readPlaywright, readPytest, readVitest, summarize } from "./test-report.mjs";
+
+const withChecks = process.argv.includes("--check");
+const quick = process.argv.includes("--quick");
 
 setup();
 
@@ -45,20 +52,40 @@ const env = {
 const node = process.execPath;
 const bin = (...parts) => path.join(ROOT, "node_modules", ...parts);
 const playwright = bin("@playwright", "test", "cli.js");
+// The frontend's TypeScript 7. The TypeScript 6 at the root is only there for typescript-eslint.
+const frontendPackage = createRequire(path.join(ROOT, "frontend", "package.json"));
+const tsc = path.join(path.dirname(frontendPackage.resolve("typescript/package.json")), "bin", "tsc");
 
 // Captured output loses its color unless the runner is told it's still wanted.
 const color = process.stdout.isTTY && !process.env.NO_COLOR ? { FORCE_COLOR: "1" } : {};
+
+const uv = (...args) => ({ command: "uv", args: ["run", "--no-sync", ...args] });
+
+const staticChecks = [
+  {
+    name: "Prettier",
+    command: node,
+    args: [bin("prettier", "bin", "prettier.cjs"), "--check", "--log-level=warn", "."],
+  },
+  { name: "ESLint", command: node, args: [bin("eslint", "bin", "eslint.js"), "--max-warnings=0", "."] },
+  { name: "Ruff format", ...uv("ruff", "format", "--check", "backend") },
+  { name: "Ruff check", ...uv("ruff", "check", "backend") },
+  { name: "ty", ...uv("ty", "check", "backend") },
+  // Every commit on every branch, then the files as they are now, which may not be committed yet.
+  { name: "Secrets in git", command: "gitleaks", args: ["git", "--no-banner", "--log-level=warn", "."] },
+  { name: "Secrets in files", command: "gitleaks", args: ["dir", "--no-banner", "--log-level=warn", "."] },
+];
 
 const quickChecks = [
   {
     name: "Type check",
     command: node,
-    args: [bin("typescript", "bin", "tsc"), "--noEmit", "-p", "frontend"],
+    args: [tsc, "--noEmit", "-p", "frontend"],
   },
   {
     name: "Backend",
-    command: "uv",
-    args: ["run", "--no-sync", "pytest", "-q", `--junit-xml=${report("backend.xml")}`],
+    ...uv("pytest", "-q", "--cov", "--cov-report=term:skip-covered", `--junit-xml=${report("backend.xml")}`),
+    env: { COVERAGE_FILE: report(".coverage") },
     read: () => readPytest(text("backend.xml")),
   },
   {
@@ -69,6 +96,8 @@ const quickChecks = [
       "run",
       "--root",
       "frontend",
+      "--coverage.enabled",
+      `--coverage.reportsDirectory=${report("frontend-coverage")}`,
       "--reporter=default",
       "--reporter=json",
       `--outputFile.json=${report("frontend.json")}`,
@@ -117,13 +146,16 @@ function run(layer) {
   });
 }
 
-const finished = await Promise.all(quickChecks.map(run));
+const firstStage = withChecks ? [...staticChecks, ...quickChecks] : quickChecks;
+const finished = await Promise.all(firstStage.map(run));
 
-console.log(`\nEnd-to-end tests, on ${workers} ${workers === 1 ? "worker" : "workers"}\n`);
-finished.push(await run(browserLayer("End-to-end", "main", workers)));
+if (!quick) {
+  console.log(`\nEnd-to-end tests, on ${workers} ${workers === 1 ? "worker" : "workers"}\n`);
+  finished.push(await run(browserLayer("End-to-end", "main", workers)));
 
-console.log("\nSpeed tests, on their own\n");
-finished.push(await run(browserLayer("Speed", "speed", 1)));
+  console.log("\nSpeed tests, on their own\n");
+  finished.push(await run(browserLayer("Speed", "speed", 1)));
+}
 
 rmSync(folder, { recursive: true, force: true });
 

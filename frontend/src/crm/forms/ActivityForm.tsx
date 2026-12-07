@@ -1,14 +1,20 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format, parseISO } from "date-fns";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { Field } from "../../components/Field";
 import { FormDialog } from "../../components/FormDialog";
 import { capitalize } from "../../lib/words";
-import { useAddActivity, useEditActivity, type ActivityType, type ActivityValues, type TimelineEntry } from "../queries";
+import {
+  useAddActivity,
+  useEditActivity,
+  type ActivityType,
+  type ActivityValues,
+  type TimelineEntry,
+} from "../queries";
 import { showSaveError } from "./server-errors";
 
 const TYPES: ActivityType[] = ["note", "call", "email"];
@@ -49,9 +55,10 @@ function ActivityFields({ entry, save, pending, onClose }: FieldsProps) {
     handleSubmit,
     setError,
     getValues,
-    watch,
+    control,
     formState: { errors },
   } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: start });
+  const followUpDate = useWatch({ control, name: "follow_up_date" });
 
   /**
    * The box only holds minutes, so reading an untouched one back would drop the
@@ -88,7 +95,7 @@ function ActivityFields({ entry, save, pending, onClose }: FieldsProps) {
       onSubmit={handleSubmit(submit)}
     >
       <div className="grid grid-cols-2 gap-3.5">
-        <Field label="Type" htmlFor="activity-type" error={errors.type?.message}>
+        <Field label="Type" htmlFor="activity-type" error={errors.type}>
           <select id="activity-type" className="input" {...register("type")}>
             {TYPES.map((type) => (
               <option key={type} value={type}>
@@ -97,7 +104,7 @@ function ActivityFields({ entry, save, pending, onClose }: FieldsProps) {
             ))}
           </select>
         </Field>
-        <Field label="When" htmlFor="activity-when" error={errors.occurred_at?.message}>
+        <Field label="When" htmlFor="activity-when" error={errors.occurred_at}>
           <input
             id="activity-when"
             type="datetime-local"
@@ -107,7 +114,7 @@ function ActivityFields({ entry, save, pending, onClose }: FieldsProps) {
           />
         </Field>
       </div>
-      <Field label="Description" htmlFor="activity-description" error={errors.description?.message}>
+      <Field label="Description" htmlFor="activity-description" error={errors.description}>
         <textarea
           id="activity-description"
           rows={3}
@@ -117,10 +124,10 @@ function ActivityFields({ entry, save, pending, onClose }: FieldsProps) {
         />
       </Field>
       <div className="grid grid-cols-2 items-end gap-3.5">
-        <Field label="Follow-up date" htmlFor="activity-follow-up" error={errors.follow_up_date?.message}>
+        <Field label="Follow-up date" htmlFor="activity-follow-up" error={errors.follow_up_date}>
           <input id="activity-follow-up" type="date" className="input num" {...register("follow_up_date")} />
         </Field>
-        {watch("follow_up_date") && (
+        {followUpDate && (
           <label className="flex h-[38px] items-center gap-2 font-medium">
             <input type="checkbox" className="tick" {...register("follow_up_done")} />
             Done
@@ -131,7 +138,13 @@ function ActivityFields({ entry, save, pending, onClose }: FieldsProps) {
   );
 }
 
-export function LogActivity({ link, onClose }: { link: { contact_id: number } | { deal_id: number }; onClose: () => void }) {
+export function LogActivity({
+  link,
+  onClose,
+}: {
+  link: { contact_id: number } | { deal_id: number };
+  onClose: () => void;
+}) {
   const add = useAddActivity(link);
   return <ActivityFields save={add.mutateAsync} pending={add.isPending} onClose={onClose} />;
 }

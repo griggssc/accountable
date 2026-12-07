@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 type Props = {
   label: string;
   htmlFor?: string;
-  error?: string;
+  /** A form library's field error, such as react-hook-form's. */
+  error?: { message?: string };
   children: ReactNode;
 };
 
@@ -14,9 +15,9 @@ export function Field({ label, htmlFor, error, children }: Props) {
         {label}
       </label>
       {children}
-      {error && (
+      {error?.message && (
         <p role="alert" className="text-[13px] leading-[18px] text-chip-alert">
-          {error}
+          {error.message}
         </p>
       )}
     </div>

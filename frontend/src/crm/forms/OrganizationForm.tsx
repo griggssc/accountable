@@ -70,16 +70,16 @@ export function OrganizationForm({ record, defaultName, onClose, onSaved }: Prop
       onClose={onClose}
       onSubmit={handleSubmit(submit)}
     >
-      <Field label="Name" htmlFor="organization-name" error={errors.name?.message}>
+      <Field label="Name" htmlFor="organization-name" error={errors.name}>
         <input id="organization-name" className="input" aria-invalid={!!errors.name} {...register("name")} />
       </Field>
-      <Field label="Website" htmlFor="organization-website" error={errors.website?.message}>
+      <Field label="Website" htmlFor="organization-website" error={errors.website}>
         <input id="organization-website" className="input" aria-invalid={!!errors.website} {...register("website")} />
       </Field>
-      <Field label="Industry" htmlFor="organization-industry" error={errors.industry?.message}>
+      <Field label="Industry" htmlFor="organization-industry" error={errors.industry}>
         <input id="organization-industry" className="input" {...register("industry")} />
       </Field>
-      <Field label="Notes" htmlFor="organization-notes" error={errors.notes?.message}>
+      <Field label="Notes" htmlFor="organization-notes" error={errors.notes}>
         <textarea id="organization-notes" rows={3} className="input" {...register("notes")} />
       </Field>
     </FormDialog>

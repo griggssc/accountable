@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, type DefaultOptions } from "@tanstack/react-query";
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, type RouteObject } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
 import { MissingRecord } from "./components/MissingRecord";
@@ -27,7 +27,7 @@ function AppShell() {
   return <Shell />;
 }
 
-const router = createBrowserRouter([
+export const routes: RouteObject[] = [
   {
     element: <AppShell />,
     children: [
@@ -42,7 +42,9 @@ const router = createBrowserRouter([
       { path: "*", element: <MissingRecord word="page" to="/" section="Dashboard" /> },
     ],
   },
-]);
+];
+
+const router = createBrowserRouter(routes);
 
 export function App() {
   return (

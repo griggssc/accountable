@@ -6,6 +6,15 @@ The docs are ready for future changes. `docs/intent.md` and `docs/plan.md` moved
 
 Third review nit 1 is now described: T7 says clearing a search also clears the status or stage filter.
 
+## npm run check
+
+`npm run check` runs Prettier, ESLint, ruff, ty, a complexity limit of 15 per function and gitleaks beside `npm test`, and the unit tests must cover at least 80% of the code. `npm run check:quick` leaves out the end-to-end tests, and `npm run format` fixes the formatting. Everything they found is fixed, with no rule loosened. ESLint allows `({}, use)` in Playwright fixtures alone, with the project owner's agreement, because Playwright reads a fixture's first parameter.
+
+- **Formatting:** Prettier and ruff reformatted 78 files, with lines up to 120 characters to match the existing code.
+- **Backend:** routes that return dicts name their reply model in `response_model`, update fields that may be left out but not set to null use Pydantic's `MISSING`, and new ids come back through `RETURNING`, so ty can check them.
+- **Frontend:** the React Hooks rules found effects copying the address into state and refs read while rendering, in `DataTable`, the board and the deal form. They now use `useEffectEvent`, `useWatch` and refs updated after rendering. The record picker's button names the list it opens, for screen readers.
+- **Coverage:** the backend was at 99% and the frontend at 57%. New tests open every page at its address, inside the real shell, and the frontend is now above 80% on every measure. The 525-entry timeline test has a 20-second limit, because it takes nearly 5 seconds with coverage on, against Vitest's default of 5.
+
 ## Build progress
 
 - **Phase 1, a shell that runs:** done.
@@ -156,5 +165,7 @@ Accountable has only been run on a Mac. It's built to work the same on Windows a
 ## Running the tests
 
 `npm test` runs the type check and every test: backend, frontend and end-to-end. It takes about two minutes on a 10-core Mac, and ends with a short summary. It keeps going if one part fails, names what failed at the end, and exits with an error. A leftover `.only` in a test also counts as a failure, because it would quietly skip other tests. It uses its own temporary databases, so it never touches your data.
+
+`npm run check` adds the formatting, lint, type and secret checks, and holds the unit tests to 80% coverage. Run it before calling work finished. `npm run check:quick` skips the end-to-end tests, and `npm run format` fixes the formatting.
 
 The end-to-end tests run side by side, using a number of workers chosen from your computer's cores and memory, so a smaller computer runs fewer at once and takes longer. To set the number yourself, for example while the computer is busy, run `ACCOUNTABLE_TEST_WORKERS=2 npm test`. The speed tests always run last and alone, so their timings are fair.

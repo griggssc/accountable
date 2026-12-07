@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { MemoryRouter, useLocation } from "react-router";
+import { Link, MemoryRouter, useLocation } from "react-router";
 
 import { ApiError } from "../lib/api";
 import { user } from "../test-utils";
@@ -110,6 +110,15 @@ describe("search", () => {
     await user().click(screen.getByRole("button", { name: "Clear search" }));
     expect(names()).toHaveLength(3);
     expect(address()).toBe("");
+    expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("");
+  });
+
+  it("follows the address when something else changes it, such as a link", async () => {
+    show(ROWS, "/", { filters: () => <Link to="/?q=oslo">Oslo things</Link> });
+    await user().type(screen.getByRole("searchbox"), "lima");
+    await user().click(screen.getByRole("link", { name: "Oslo things" }));
+    expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("oslo");
+    expect(names()).toEqual(["Bravo"]);
   });
 });
 

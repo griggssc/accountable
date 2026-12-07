@@ -33,7 +33,17 @@ type Props = {
 const LIST_PADDING = 8;
 const CARD_GAP = 8;
 
-export const Column = memo(function Column({ stage, deals, today, draggingId, landedId, place, step, onAdd, listRef }: Props) {
+export const Column = memo(function Column({
+  stage,
+  deals,
+  today,
+  draggingId,
+  landedId,
+  place,
+  step,
+  onAdd,
+  listRef,
+}: Props) {
   const { setNodeRef } = useDroppable({ id: stage });
   const totals = figures(deals);
 

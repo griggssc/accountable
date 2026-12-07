@@ -12,12 +12,23 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "test": "node scripts/test.mjs",
+    "check": "node scripts/test.mjs --check",
+    "check:quick": "node scripts/test.mjs --check --quick",
+    "format": "prettier --write --log-level=warn . && uv run ruff check --select I --fix --quiet backend && uv run ruff format --quiet backend",
     "seed": "node scripts/data.mjs seed",
     "empty": "node scripts/data.mjs empty"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.64.1",
     "@types/node": "^26.6.6",
-    "concurrently": "^10.0.6"
+    "concurrently": "^10.0.6",
+    "eslint": "^10.16.0",
+    "eslint-plugin-jsx-a11y-x": "^0.2.1",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

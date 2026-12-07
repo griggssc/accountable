@@ -98,13 +98,15 @@ export function DataTable<T extends RowData>({
   clearParams = [],
 }: Props<T>) {
   const navigate = useNavigate();
-  const { params, latest, update } = useAddress();
+  // Typing goes into the box's own text, because the address updates a moment later
+  // and a box fed from it would drop whatever was typed in between. The box goes back
+  // to the address when something else changes it: Clear search, back or forward.
+  const [typed, setTyped] = useState<string | null>(null);
+  const { params, latest, update } = useAddress(() => setTyped(null));
 
   function readSort(address: URLSearchParams) {
     const id = address.get("sort");
-    return id && columns.some((column) => column.id === id)
-      ? { id, desc: address.get("dir") === "desc" }
-      : defaultSort;
+    return id && columns.some((column) => column.id === id) ? { id, desc: address.get("dir") === "desc" } : defaultSort;
   }
 
   function readPage(address: URLSearchParams) {
@@ -114,14 +116,6 @@ export function DataTable<T extends RowData>({
   const search = params.get("q") ?? "";
   const sort = readSort(params);
   const page = readPage(params);
-
-  // The box keeps its own text, because the address updates a moment later and a
-  // box fed from it would drop whatever was typed in between. It follows the
-  // address only when something else changed it: Clear search, back or forward.
-  const [searchText, setSearchText] = useState(search);
-  useEffect(() => {
-    if (search === (latest.current.get("q") ?? "")) setSearchText(search);
-  }, [search, latest]);
 
   /** Ascending, then descending. A further click never clears the sort. */
   function toggleSort(id: string) {
@@ -135,7 +129,7 @@ export function DataTable<T extends RowData>({
   }
 
   function setSearch(value: string) {
-    setSearchText(value);
+    setTyped(value);
     update((next) => {
       if (value) next.set("q", value);
       else next.delete("q");
@@ -144,6 +138,7 @@ export function DataTable<T extends RowData>({
   }
 
   function clearSearch() {
+    setTyped(null);
     update((next) => {
       next.delete("q");
       next.delete("page");
@@ -223,7 +218,7 @@ export function DataTable<T extends RowData>({
           <Search size={16} aria-hidden="true" className="absolute top-[11px] left-3 text-muted" />
           <input
             type="search"
-            value={searchText}
+            value={typed ?? search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={`Search ${noun === "activity" ? "activities" : `${noun}s`}`}
             aria-label={`Search ${noun}s`}
@@ -236,23 +231,15 @@ export function DataTable<T extends RowData>({
       <div className="panel p-2">
         <LoadFailed keeping={rows !== undefined} error={error} onRetry={onRetry} />
 
-        {rows !== undefined && rows.length === 0 && !search && !filtered && (
-          <EmptyState message={`No ${noun}s yet. Add the first one.`}>
-            <button type="button" className="btn btn-primary" onClick={onAdd}>
-              Add {noun}
-            </button>
-          </EmptyState>
-        )}
-
-        {rows !== undefined && matching === 0 && (search !== "" || filtered) && (
-          <EmptyState message={`No ${noun}s match.`}>
-            <button type="button" className="btn btn-secondary" onClick={clearSearch}>
-              Clear search
-            </button>
-          </EmptyState>
-        )}
-
-        {rows === undefined && !error && <div className="h-40" aria-busy="true" />}
+        <TableMessage
+          noun={noun}
+          rows={rows}
+          error={error}
+          matching={matching}
+          narrowed={search !== "" || filtered}
+          onAdd={onAdd}
+          onClearSearch={clearSearch}
+        />
 
         {matching > 0 && (
           <table className="w-full table-fixed border-separate border-spacing-0">
@@ -370,4 +357,39 @@ export function DataTable<T extends RowData>({
       </div>
     </div>
   );
+}
+
+type MessageProps = {
+  noun: string;
+  rows: unknown[] | undefined;
+  error: unknown;
+  matching: number;
+  /** True when a search or filter is narrowing the rows. */
+  narrowed: boolean;
+  onAdd: () => void;
+  onClearSearch: () => void;
+};
+
+/** What shows in place of rows: still loading, nothing yet, or nothing matching. */
+function TableMessage({ noun, rows, error, matching, narrowed, onAdd, onClearSearch }: MessageProps) {
+  if (rows === undefined) return error ? null : <div className="h-40" aria-busy="true" />;
+  if (rows.length === 0 && !narrowed) {
+    return (
+      <EmptyState message={`No ${noun}s yet. Add the first one.`}>
+        <button type="button" className="btn btn-primary" onClick={onAdd}>
+          Add {noun}
+        </button>
+      </EmptyState>
+    );
+  }
+  if (matching === 0 && narrowed) {
+    return (
+      <EmptyState message={`No ${noun}s match.`}>
+        <button type="button" className="btn btn-secondary" onClick={onClearSearch}>
+          Clear search
+        </button>
+      </EmptyState>
+    );
+  }
+  return null;
 }

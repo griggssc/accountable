@@ -276,13 +276,16 @@ The browser only ever talks to one address, so the backend needs no cross-origin
 
 ```
 package.json, package-lock.json   root scripts, npm workspace for frontend/
-pyproject.toml, uv.lock           backend/accountable/ as an installable package
+pyproject.toml, uv.lock           backend/accountable/ as an installable package, and the ruff, ty and coverage settings
 playwright.config.ts
+eslint.config.js                  ESLint for frontend/, e2e/ and scripts/
+.prettierrc.json, .prettierignore Prettier's settings, and the prose and records it leaves alone
+.gitleaks.toml                    gitleaks' own rules, allowing the git-ignored .env
 shared/                           expected-revenue-cases.json and website-cases.json, read by both unit test suites
 scripts/
   setup.mjs                       shared setup, used by the scripts below that start things, Node built-ins only
   dev.mjs                         npm run dev
-  test.mjs                        npm test
+  test.mjs                        npm test, npm run check and npm run check:quick
   data.mjs                        npm run seed and npm run empty
   test-plan.mjs                   how npm test shares out the machine, and where each worker's servers are
   test-servers.mjs                starts one backend and one Vite server for each Playwright worker
@@ -354,7 +357,10 @@ Versions were checked on 2026-10-31. All of them accept React 19.3, and Tailwind
 | Running both servers | concurrently |
 | Backend | FastAPI, Uvicorn, SQLAlchemy Core, Alembic, Pydantic |
 | Frontend tools | `typescript`, `@vitejs/plugin-react`, `@tailwindcss/vite` |
-| Test tools | Vitest, `@testing-library/react`, `@testing-library/dom`, `@testing-library/user-event`, `jsdom`, `pytest`, `httpx`, `@playwright/test` |
+| Test tools | Vitest, `@vitest/coverage-v8`, `@testing-library/react`, `@testing-library/dom`, `@testing-library/user-event`, `jsdom`, `pytest`, `pytest-cov`, `httpx`, `@playwright/test` |
+| Checks | Prettier, ESLint 10 with `typescript-eslint`, `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y-x`, ruff, ty, gitleaks |
+
+The frontend type-checks with TypeScript 7. `typescript-eslint` still needs TypeScript 6's API, so a TypeScript 6 sits at the root for it alone, and `npm test` runs the frontend's own `tsc`. The accessibility rules come from `eslint-plugin-jsx-a11y-x`, the eslint-community's continuation of `eslint-plugin-jsx-a11y`, because the original doesn't support ESLint 10.
 
 `@dnd-kit/core` was last released in December 2024, though it's still by far the most used drag-and-drop package. Its successor, `@dnd-kit/react`, is active but was still at 0.5.3 then. Accountable uses the stable package, whose React range covers React 19.
 
@@ -680,6 +686,9 @@ The figures in the mockups come from `docs/mockups/shared.js` and are examples. 
 |---|---|
 | `npm run dev` | Sets up if needed, starts the app, prints its address |
 | `npm test` | Sets up if needed, runs the type check and all tests, fails if any fail |
+| `npm run check` | `npm test` plus formatting, lint, complexity, ty and gitleaks, fails if any fail |
+| `npm run check:quick` | The same without the end-to-end and speed tests |
+| `npm run format` | Fixes the formatting with Prettier and ruff |
 | `npm run seed` | Resets to the sample data, after asking |
 | `npm run empty` | Empties the database, after asking |
 
@@ -715,6 +724,16 @@ There's no sign-in, so the app relies on being reachable only from this computer
 
 `npm test` runs a TypeScript type check, because Vite doesn't check types, then all three layers, and ends with a summary. It keeps going if one part fails, names what failed and exits with an error, and a leftover `.only` counts as a failure. It picks one temporary database path and passes it down. Pytest and Playwright refuse to start without it, or with a path in `data/`, so the tests can never wipe real records.
 
+`npm run check` adds these to the first stage, side by side with the unit tests, and they count in the same summary:
+
+- Prettier and ESLint for `frontend/`, `e2e/` and `scripts/`, with the recommended JavaScript, TypeScript, React Hooks and accessibility rules. ESLint fails on warnings too.
+- `ruff format` and `ruff check` for `backend/`, with ruff's default rules.
+- A cyclomatic complexity of at most 15 per function, from ESLint's `complexity` rule and ruff's C901.
+- ty for `backend/`. The type check above covers the frontend.
+- gitleaks over every commit on every branch, then over the files as they are now, which may not be committed yet. The git-ignored `.env` is the one file allowed to hold keys.
+
+The unit tests must cover at least 80% of the code they test: `backend/accountable/` for pytest, with branches counted, and `frontend/src/` for Vitest, on lines, statements, functions and branches alike. Coverage only runs under `npm test`, so one test file run by hand isn't held to the total.
+
 **Backend (pytest)**, on a fresh temporary database each test:
 
 - Every row of the stage rules, with today's date fixed, including hand-set probabilities and blank main contacts
@@ -728,7 +747,7 @@ There's no sign-in, so the app relies on being reachable only from this computer
 - Migrations build the same tables as `tables.py`
 - Every route gets the security and bad-input checks, taken from the app's own list of routes
 
-**Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, and the table's search and sort.
+**Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, and the table's search and sort. Every page is also opened at its address inside the real shell, with the API stood in for, and the dashboard's charts draw at a fixed size. Dragging on the board is left to the end-to-end tests, because it needs a real layout.
 
 **End to end (Playwright Test)**, with the installed Chrome:
 

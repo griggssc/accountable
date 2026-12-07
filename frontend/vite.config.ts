@@ -50,5 +50,12 @@ export default defineConfig({
     restoreMocks: true,
     // A leftover .only would skip the rest of its file and still pass.
     allowOnly: false,
+    // On only when npm test turns it on, so running one test file by hand isn't held to the total.
+    coverage: {
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/test-setup.ts", "src/test-utils.tsx"],
+      reporter: ["text-summary"],
+      thresholds: { lines: 80, statements: 80, functions: 80, branches: 80 },
+    },
   },
 });
