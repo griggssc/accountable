@@ -1,0 +1,69 @@
+/* Shared tokens and pieces for the three mockups, from the brand skill and docs/spec.md. */
+
+:root {
+  --page: #F0F4F5;
+  --panel: #FFFFFF;
+  --ink: #073B4C;
+  --muted: #517682;
+  --mist: #CDD8DB;
+  --line: #E6ECEE;
+  --sea: #06D6A0;
+  --marigold: #FFC145;
+  --coral: #F78C6B;
+  --cerulean: #118AB2;
+  --raspberry: #EF476F;
+  --sea-text: #047E5E;
+  --marigold-text: #8C6A26;
+  --coral-text: #A35C47;
+  --cerulean-text: #0F789B;
+  --raspberry-text: #C63B5C;
+  --sea-tint: #DAF9F1;
+  --marigold-tint: #FFF6E3;
+  --coral-tint: #FEEEE9;
+  --cerulean-tint: #DBEDF3;
+  --raspberry-tint: #FDE3E9;
+  --midnight-tint: #DAE2E4;
+  --sans: 'Instrument Sans', sans-serif;
+  --serif: 'Instrument Serif', serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--sans); color: var(--ink); background: #D9E2E5; font-size: 14px; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; cursor: pointer; }
+b { font-weight: 600; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.ic { width: 18px; height: 18px; flex: none; }
+
+/* Captions between the two screens of a mockup */
+.caption { width: 1440px; margin: 0 auto; padding: 26px 32px 12px; display: flex; gap: 14px; align-items: baseline; }
+.caption strong { font-size: 15px; font-weight: 600; }
+.caption span { font-size: 13px; color: var(--muted); }
+.frame { width: 1440px; margin: 0 auto; background: var(--page); position: relative; overflow: hidden; }
+
+/* Charts */
+.chart { display: block; overflow: visible; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .axis { font: 11px var(--mono); fill: var(--muted); }
+.chart .dlabel { font: 600 12px var(--mono); fill: var(--ink); }
+.legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.tip { position: fixed; display: none; z-index: 10; background: #fff; color: var(--ink); font-size: 12.5px; padding: 8px 10px; border-radius: 8px; box-shadow: 0 6px 24px rgba(7, 59, 76, 0.18); pointer-events: none; white-space: nowrap; }
+
+/* Stage names in text: the darker shades, so they read as text */
+.st { font-weight: 600; }
+.st-new { color: var(--sea-text); }
+.st-qualified { color: var(--marigold-text); }
+.st-proposal { color: var(--coral-text); }
+.st-negotiation { color: var(--cerulean-text); }
+.st-won { color: var(--ink); }
+.st-lost { color: var(--muted); }
+
+/* Badges and chips */
+.late { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px; background: var(--raspberry); color: #fff; font-size: 11.5px; font-weight: 600; letter-spacing: 0.01em; }
+.late-date { color: var(--raspberry-text); font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.chip::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--dot); }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; font-size: 14px; background: var(--sea); color: var(--ink); white-space: nowrap; }
+.btn .ic { width: 16px; height: 16px; }
+.check { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid #9DB3BA; flex: none; margin-top: 1px; }
