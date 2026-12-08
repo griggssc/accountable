@@ -53,6 +53,15 @@ It was first run on `dark-mode`, before that branch's review fixes, using the re
 
 `docs/IMPROVE.md` now says where to look for what went wrong and keeps a list of mistakes seen once, so the next run can tell when one comes back. This section and the third review's open items above were brought up to date.
 
+## Subagents
+
+Two project subagents are in `.claude/agents/`, both on Sonnet:
+
+- **reviewer** reviews a branch, a commit or a range against `docs/REVIEW.md`, including work not yet committed, and reports Important findings, then at most five nits. Claude Code can't limit a subagent's shell through its tool list, so the reviewer has a hook of its own, `scripts/agent-guard-read-only.mjs`. It lets the shell run only commands that read, such as `git diff`, `git show`, `git grep` and `grep`, and stops anything else with a message saying what's allowed. Its decisions are tested in `scripts/agent-hooks.test.mjs`.
+- **ui-check** opens the running app with the Playwright MCP server, saves a screenshot of each page in `.playwright-mcp/`, checks it against the brand skill and the spec, and reports what's broken or off-brand. It has no shell or edit tools, and it never saves or deletes a record, because the app holds real data.
+
+Claude Code loads new subagents when a session starts, so restart it before using them. The reviewer's hook runs only once the folder is trusted. Neither subagent has been tried in a session yet.
+
 ## Dark mode
 
 Built on the `dark-mode` branch, following `docs/changes/dark-mode/plan.md`. A round button in the top bar, just before the date, switches between light and dark mode on every screen. It shows a moon in light mode and a sun in dark mode. Light mode is the default. The choice is saved in this browser under `accountable-mode`, and a short script at the top of `frontend/index.html` applies it before anything draws, so a reload in dark mode doesn't flash light first.

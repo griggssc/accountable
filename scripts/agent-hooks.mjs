@@ -1,5 +1,5 @@
-// What the coding agent's hooks in .claude/settings.json decide, kept apart from
-// reading the agent's message and answering it, so that it can be tested.
+// What the coding agent's hooks in .claude/settings.json and .claude/agents/ decide, kept
+// apart from reading the agent's message and answering it, so that it can be tested.
 
 import { stripVTControlCharacters } from "node:util";
 
@@ -31,13 +31,65 @@ function envGuardReason(toolName, toolInput) {
   return typeof filePath === "string" && isEnvFile(filePath) ? FILE_REASON : null;
 }
 
-/** The PreToolUse hook's answer to a tool call: null lets it go ahead. */
-export function envGuardReply({ tool_name: toolName, tool_input: toolInput = {} }) {
-  const reason = envGuardReason(toolName, toolInput);
-  if (!reason) return null;
+function denyReply(reason) {
   return {
     hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason },
   };
+}
+
+/** The PreToolUse hook's answer to a tool call: null lets it go ahead. */
+export function envGuardReply({ tool_name: toolName, tool_input: toolInput = {} }) {
+  const reason = envGuardReason(toolName, toolInput);
+  return reason ? denyReply(reason) : null;
+}
+
+const READING_PROGRAMS = new Set(["cat", "cd", "grep", "head", "ls", "tail", "wc"]);
+const READING_GIT_COMMANDS = new Set([
+  "blame",
+  "diff",
+  "grep",
+  "log",
+  "ls-files",
+  "merge-base",
+  "rev-parse",
+  "show",
+  "status",
+]);
+const READ_ONLY_REASON =
+  "The reviewer only reads, so its shell runs only these: " +
+  [...[...READING_GIT_COMMANDS].map((command) => `git ${command}`), ...READING_PROGRAMS].join(", ") +
+  ". " +
+  "They can be joined with |, && or ;, but not write to a file with > or run a nested command with $(...) or " +
+  "backquotes. Use the Read, Grep and Glob tools for anything else.";
+
+// Quoted text is only an argument, so it may hold | or >. Backquotes and $( run a command even inside double quotes.
+const QUOTED = /'[^']*'|"[^"]*"/g;
+const NESTED_COMMAND = /`|\$\(/;
+// Throwing output away, or sending it to the other stream, writes no file.
+const HARMLESS_REDIRECT = /\d?>\s*\/dev\/null|\d?>&\d/g;
+const COMMAND_SEPARATOR = /&&|\|\||[|;&\n]/;
+
+function readsOnly([program, ...args]) {
+  if (program !== "git") return READING_PROGRAMS.has(program);
+  const [subcommand, ...gitArgs] = args.filter((arg) => arg !== "--no-pager");
+  return READING_GIT_COMMANDS.has(subcommand) && !gitArgs.some((arg) => arg.startsWith("--output"));
+}
+
+/** True for a shell command made only of commands that read, with nothing written to a file. */
+export function isReadOnlyCommand(command) {
+  if (NESTED_COMMAND.test(command)) return false;
+  const unquoted = command.replace(QUOTED, "''").replace(HARMLESS_REDIRECT, "");
+  if (/[<>]/.test(unquoted)) return false;
+  return unquoted
+    .split(COMMAND_SEPARATOR)
+    .map((part) => part.trim().split(/\s+/))
+    .filter(([program]) => program !== "")
+    .every(readsOnly);
+}
+
+/** The reviewer's PreToolUse hook's answer to a shell command: null lets it run. */
+export function readOnlyGuardReply({ tool_input: toolInput = {} }) {
+  return isReadOnlyCommand(toolInput.command ?? "") ? null : denyReply(READ_ONLY_REASON);
 }
 
 function lastLineBreak(text) {

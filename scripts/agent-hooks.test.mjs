@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { envGuardReply, isEnvFile, shorten, stopHookReply } from "./agent-hooks.mjs";
+import { envGuardReply, isEnvFile, isReadOnlyCommand, shorten, stopHookReply } from "./agent-hooks.mjs";
 
 const HERE = import.meta.dirname;
 
@@ -63,6 +63,47 @@ describe("envGuardReply", () => {
     expect(blocked.reply.hookSpecificOutput).toMatchObject({ hookEventName: "PreToolUse", permissionDecision: "deny" });
 
     expect(hook("agent-guard-env.mjs", { tool_name: "Write", tool_input: { file_path: "/repo/notes.txt" } })).toEqual({
+      code: 0,
+      reply: null,
+    });
+  });
+});
+
+describe("isReadOnlyCommand", () => {
+  it.each([
+    "git diff 0a1b2c3",
+    "git --no-pager log --oneline -20",
+    "git show HEAD -- docs/REVIEW.md | head -50",
+    "git merge-base main HEAD && git status --porcelain",
+    "git grep -n 'deal|contact' -- backend",
+    `grep -rnE "=> |>= " frontend/src`,
+    "git diff --stat 2>/dev/null | tail -5",
+    "cd /repo && git log -1 2>&1",
+  ])("lets %s run", (command) => expect(isReadOnlyCommand(command)).toBe(true));
+
+  it.each([
+    "git checkout -- frontend/src/App.tsx",
+    "git branch -D old",
+    "git -C ../other diff",
+    "git diff --output=review.patch",
+    "npm run format",
+    "sed -i 's/a/b/' README.md",
+    "git diff > review.patch",
+    "cat notes.txt >> README.md",
+    "git log | tee log.txt",
+    "grep -n deal notes.txt; rm notes.txt",
+    "git show $(touch x)",
+    "git show `touch x`",
+    `grep "$(touch x)" notes.txt`,
+  ])("stops %s", (command) => expect(isReadOnlyCommand(command)).toBe(false));
+
+  it("answers Claude Code through the reviewer's hook script", () => {
+    const blocked = hook("agent-guard-read-only.mjs", { tool_name: "Bash", tool_input: { command: "git checkout ." } });
+    expect(blocked.code).toBe(0);
+    expect(blocked.reply.hookSpecificOutput).toMatchObject({ hookEventName: "PreToolUse", permissionDecision: "deny" });
+    expect(blocked.reply.hookSpecificOutput.permissionDecisionReason).toContain("git diff");
+
+    expect(hook("agent-guard-read-only.mjs", { tool_name: "Bash", tool_input: { command: "git diff" } })).toEqual({
       code: 0,
       reply: null,
     });
