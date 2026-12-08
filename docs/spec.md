@@ -290,7 +290,7 @@ pyproject.toml, uv.lock           backend/accountable/ as an installable package
 playwright.config.ts
 eslint.config.js, .prettierrc.json, .prettierignore, .gitleaks.toml   settings for npm run check
 lefthook.yml                      the git pre-commit hook
-.github/workflows/ci.yml          CI: gitleaks, then npm run check, on every push
+.github/workflows/ci.yml          CI: gitleaks, then npm run check:quick, on every push
 .claude/settings.json             the coding agent's permissions and hooks
 .claude/agents/                   reviewer.md and ui-check.md, the coding agent's two subagents
 shared/                           expected-revenue-cases.json and website-cases.json, read by both unit test suites
@@ -821,9 +821,9 @@ There's no sign-in, so the app relies on being reachable only from this computer
 - `reviewer` reviews a branch, a commit or a range against `docs/REVIEW.md` and reports its findings by severity: Important, then at most five nits. With no target it reviews the current branch from `git merge-base main HEAD`, including work not yet committed and new files, because the owner commits at the end. Its tools are Read, Grep, Glob and Bash, with Bash kept to commands that read by the hook above.
 - `ui-check` opens the running app at `http://localhost:5173` with the Playwright MCP server from `.mcp.json`, in a 1440 by 900 window. It takes a screenshot of each page into `.playwright-mcp/`, which git ignores, checks each one against the brand skill, which it loads at the start, and this spec, and reports what's broken and what's off-brand. It checks every page in light mode unless it's given pages, and dark mode when asked. It has no shell and no edit tools, so it can't change code or start the app, and it never saves, deletes or drags a record, because the app holds the owner's data.
 
-**CI:** `.github/workflows/ci.yml` runs on every push, to any branch, on GitHub's Ubuntu runner. It installs gitleaks and runs it on every commit first, so a leaked secret fails the run straight away. Then it installs Node 26 and the latest uv, and runs `npm run check`, with the Google Chrome the runner already has. If that fails, it uploads the Playwright report. It uses no secrets, and its token can only read the repo.
+**CI:** `.github/workflows/ci.yml` runs on every push, to any branch, on GitHub's Ubuntu runner. It installs gitleaks and runs it on every commit first, so a leaked secret fails the run straight away. Then it installs Node 26 and the latest uv, and runs `npm run check:quick`, which leaves out the end-to-end and speed tests. They run only in `npm run check` on the developer's computer, before each merge. It uses no secrets, and its token can only read the repo.
 
-**End to end (Playwright Test)**, with the installed Chrome, in CI too:
+**End to end (Playwright Test)**, with the installed Chrome, on the developer's computer only, not in CI:
 
 - The tests run on several workers, chosen from the machine's cores and memory, and `ACCOUNTABLE_TEST_WORKERS` sets the number by hand. Each worker has its own servers, on ports from 5200 and 8800, and its own temporary database, with `reuseExistingServer` off. If they reused a server, they could attach to a running copy of the app and change real data. Tests that stop and restart the app start their own copy, on ports from 5300 and 8900.
 - Every test fails on any console error it didn't name in advance, and on any request to an address outside the computer. The second check proves the offline requirement. Tests that expect a failed request, such as the 404 behind N4, name the exact message.
