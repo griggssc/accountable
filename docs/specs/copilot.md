@@ -101,7 +101,7 @@ The browser runs the conversation. The backend holds the key and passes each req
 
 OpenRouter sometimes reports a provider's error inside a 200 reply, with a code of its own. That code is read the same way as a status.
 
-**Settings:** `OPENROUTER_API_KEY` holds the key, and `OPENROUTER_MODEL` the model, which is `openrouter/free` when it's empty or missing. Both live in `.env`, and the backend reads them from its environment for each request. `npm run dev` loads `.env` into its environment with Node's own `process.loadEnvFile` before it starts the servers, so a change to `.env` needs a restart.
+**Settings:** `OPENROUTER_API_KEY` holds the key, and `OPENROUTER_MODEL` the model, which is `openrouter/free` when it's empty or missing. Both live in `.env`, and the backend reads them from its environment for each request. `npm run dev` loads `.env` into its environment with Node's own `process.loadEnvFile` before it starts the servers, without replacing a setting that's already set. So a change to `.env` needs a restart.
 
 `openrouter/free` is OpenRouter's router across its free models. For each request it picks one at random from those that support what the request needs, tool calling included. So the steps of one question can go to different models, and answers vary in quality.
 
@@ -198,7 +198,7 @@ A change runs in two parts. First it reads what its card needs from the API: for
 
 ## Testing
 
-No test calls a real model. `npm test` starts pytest and the test servers with `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` empty, and nothing in a test run loads `.env`, so a key set anywhere else can't reach OpenRouter.
+No test calls a real model. `npm test` gives every layer `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` set to empty. The copies of the app that end-to-end tests start through `npm run dev` load `.env`, but loading it never replaces a setting that's already set, so they see no key either.
 
 - **Backend (pytest), `backend/tests/test_copilot.py`:** a stand-in takes the place of the call to OpenRouter, records what it was sent and answers as told. The tests check that the rules go first, with today's date, that the model is `openrouter/free` unless `OPENROUTER_MODEL` names another, that no key gives `no_key` with no request made, that each row of the problem table gives its problem, and that only the text and tool requests come back. `test_every_route.py` takes in `POST /api/copilot` by itself, from the app's own list of routes.
 - **Frontend (Vitest):** `lib/copilot.test.ts` drives the loop with a scripted model through `mockApi`: look-ups run and show their lines, a change waits for its card, Cancel skips the rest of the step, a request that fails its schema goes back to the model, the 8-request limit holds, and each problem shows its words. `crm/copilotTools.test.ts` covers each tool's filters, such as deals closing this month, and each card's words, including Won, Lost and a deal already at its stage. `components/Copilot.test.tsx` covers the panel, including an answer holding Markdown, HTML, a link and an image, which shows as plain text and loads nothing.

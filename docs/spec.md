@@ -774,7 +774,7 @@ If a port is taken, stop and say "Port 5173 is in use. Is Accountable already ru
 
 `data/accountable.db` is the default database path, and the `ACCOUNTABLE_DB` setting overrides it for tests.
 
-`.env` holds the Copilot's settings: `OPENROUTER_API_KEY`, and `OPENROUTER_MODEL`, which is `openrouter/free` when it's missing. Git ignores the file. `npm run dev` is the only command that loads it, so a change to it needs a restart, and the tests never see it. Without a key, everything but the Copilot works, and the Copilot's panel says how to add one.
+`.env` holds the Copilot's settings: `OPENROUTER_API_KEY`, and `OPENROUTER_MODEL`, which is `openrouter/free` when it's missing. Git ignores the file. `npm run dev` is the only command that loads it, so a change to it needs a restart. It never replaces a setting that's already set, which is how the tests keep the key out. Without a key, everything but the Copilot works, and the Copilot's panel says how to add one.
 
 The large packages are listed in Vite's `optimizeDeps.include`, because finding a new package during a first visit makes Vite reload the page.
 
@@ -795,7 +795,7 @@ There's no sign-in, so the app relies on being reachable only from this computer
 
 ## Testing
 
-`npm test` runs the type checks, tsc on the frontend, because Vite doesn't check types, and ty on the backend, then all three layers, and uses databases of its own. `scripts/checks.mjs` picks the database path once and passes it down. Pytest and Playwright refuse to start without it, or with a path inside `data/`, so a test can never wipe real data. In the same way, `npm test` empties `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` for pytest and the test servers, and nothing in a test run loads `.env`, so no test can reach a real model. The Copilot's tests use a scripted model instead ([Copilot](specs/copilot.md#testing)).
+`npm test` runs the type checks, tsc on the frontend, because Vite doesn't check types, and ty on the backend, then all three layers, and uses databases of its own. `scripts/checks.mjs` picks the database path once and passes it down. Pytest and Playwright refuse to start without it, or with a path inside `data/`, so a test can never wipe real data. In the same way, `npm test` sets `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` to empty for every layer. The copies of the app that end-to-end tests start through `npm run dev` load `.env`, but never replace a setting that's already set, so no test can reach a real model. The Copilot's tests use a scripted model instead ([Copilot](specs/copilot.md#testing)).
 
 **Backend (pytest)**, on a fresh temporary database each test:
 
