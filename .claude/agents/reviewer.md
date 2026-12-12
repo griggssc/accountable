@@ -31,6 +31,7 @@ For a commit, use `git show <commit>`. For a range, use `git diff <from>...<to>`
 - `docs/REVIEW.md`, the policy you review against
 - `AGENTS.md`, whose rules a change must not break
 - `docs/spec.md`, which describes the whole product
+- the area files in `docs/specs/` that the change touches, which are part of the spec
 - `docs/STANDARDS.md`, the coding standards
 - the change's own `docs/changes/<branch name>/intent.md` and `plan.md`, if they exist. Leave the other folders in `docs/changes/` alone, as they're records of past changes.
 

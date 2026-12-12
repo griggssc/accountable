@@ -2,6 +2,8 @@
 
 This file describes Accountable as it is today: the problem it solves, what it does (Part 1) and how it's built (Part 2). A change edits this file on its branch, so that once the change is merged, this file describes the product with that change in it. Each change's own intent and plan are in `docs/changes/<branch name>/`.
 
+An area big enough to need its own file has one in `docs/specs/`, linked from here. So far there's one: [the Copilot](specs/copilot.md).
+
 The look is set by [Visual design](#visual-design) and the [design reference](#design-reference), `docs/mockups/4-chosen-design.html`. The stack is in `docs/TECH_STACK.md`.
 
 ## Problem
@@ -12,7 +14,7 @@ A small business keeps track of its customers and sales in spreadsheets, inboxes
 
 Accountable is a business management system: a sales CRM that will grow into a full Business OS, including ERP. Today it's a complete sales CRM for one person, running on their own computer: a private Salesforce that does the everyday CRM essentials really well. It should feel sharp, modern and professional, and be a pleasure to use.
 
-**Who uses it:** one salesperson, using Accountable on their own computer every day with their own real data. They start from the sample data to look around, then clear it and type in their own records. The rest of the sales team joins later. No other systems are involved yet.
+**Who uses it:** one salesperson, using Accountable on their own computer every day with their own real data. They start from the sample data to look around, then clear it and type in their own records. The rest of the sales team joins later. The one other system involved is OpenRouter, which supplies the Copilot's model.
 
 **Five sections:**
 
@@ -31,13 +33,15 @@ Accountable is a business management system: a sales CRM that will grow into a f
 - **Deal:** a potential sale, with an organization and a main contact, moving through six stages.
 - **Activity:** a note, call or email that happened, or needs to happen, with a contact or a deal, with an optional follow-up date.
 
+**The Copilot:** a panel that opens from the top bar beside any screen. The user asks a question or asks for a change in plain English, and the Copilot works it out through Accountable's own API, showing each tool it uses. Each change waits for the user to confirm it. Its model comes from OpenRouter. It has [its own area file](specs/copilot.md).
+
 **Not in Accountable yet:**
 
 - Sign-in, user accounts, several people sharing the same data, or a record of who did what
 - Reaching Accountable from anywhere but the computer it runs on
 - A layout for phones
 - Following the device's own dark mode setting
-- AI features
+- AI beyond the Copilot, and the Copilot features listed in [Not in the Copilot yet](specs/copilot.md#not-in-the-copilot-yet)
 - Email, calendar or phone integrations
 - Currencies other than US dollars
 - Reports beyond the dashboard
@@ -77,7 +81,7 @@ Accountable is a business management system: a sales CRM that will grow into a f
 
 ## App shell
 
-- **N1.** A top bar on every screen links to the five sections: Dashboard, Organizations, Contacts, Deals and Pipeline. The app opens on the Dashboard.
+- **N1.** A top bar on every screen links to the five sections: Dashboard, Organizations, Contacts, Deals and Pipeline, and opens the Copilot (CP1). The app opens on the Dashboard.
 - **N2.** Every section and record has its own address, so refresh, back and forward all work.
 - **N3.** The app is designed for 1280px wide and up, in light mode and dark mode. There's no phone layout.
 - **N4.** Opening a record that no longer exists shows "This deal no longer exists" (or the matching word) with a link back to its section. So does an address that couldn't be a record, such as `/deals/abc`. An unknown address shows "This page no longer exists" with a link to the Dashboard, and keeps the top bar.
@@ -251,7 +255,7 @@ This month's figures sit beside last month's rather than showing a percentage ch
 ## Running and keeping data
 
 - **C1.** `npm run dev` is the one documented command, the same on Mac, Linux and Windows. With Node and uv installed, it fetches what's missing, starts the app and prints its address. It has only been run on a Mac so far: the build avoids anything platform-specific, but Windows and Linux are unproven until someone tries them.
-- **C2.** After the first run, the app starts and works with no internet connection. It loads nothing from outside the computer, including fonts.
+- **C2.** After the first run, the app starts and works with no internet connection. It loads nothing from outside the computer, including fonts. The one exception is the Copilot: the backend sends its questions, and the records it reads, to OpenRouter. With no connection, the Copilot's panel says it can't reach OpenRouter, and everything else works as before.
 - **C3.** Every change survives a browser refresh and a restart.
 - **C4.** `npm run seed` resets to the sample data. `npm run empty` removes every record. Both show how many of each record will be lost and go ahead only if `yes` is typed.
 - **C5.** After `npm run empty`, every screen still works and invites the first record.
@@ -275,14 +279,14 @@ This month's figures sit beside last month's rather than showing a percentage ch
 Browser                       http://localhost:5173
   React app  ---- /api ---->  Vite dev server (proxies /api)
                                     |
-                              FastAPI on 127.0.0.1:8765
+                              FastAPI on 127.0.0.1:8765  ---- Copilot only ---->  OpenRouter
                                     |
                               SQLAlchemy Core + Alembic
                                     |
                               data/accountable.db (SQLite)
 ```
 
-The browser only ever talks to one address, so the backend needs no cross-origin setup.
+The browser only ever talks to one address, so the backend needs no cross-origin setup. The backend reaches outside the computer only for the Copilot, which sends each request to OpenRouter's chat API with the key from `.env` ([Copilot](specs/copilot.md#backend)).
 
 ```
 package.json, package-lock.json   root scripts, npm workspace for frontend/
@@ -312,6 +316,7 @@ scripts/
 backend/accountable/
   main.py                         app, trusted hosts, JSON-only check, startup, routers
   db.py                           engine, metadata, foreign keys, write lock, migrations on start
+  copilot.py                      the Copilot's route, its rules and the call to OpenRouter
   cli.py                          seed and empty commands
   migrations/                     Alembic, with batch mode on
   crm/
@@ -325,10 +330,10 @@ backend/tests/
 frontend/index.html               the page, with a short script that applies the saved mode before anything draws
 frontend/src/
   main.tsx, App.tsx, styles.css   styles.css holds every color, as light and dark tokens
-  lib/                            fetch client, money and date formatting, useToday, validation, the saved mode
-  components/                     Shell, ModeButton, DataTable, RecordPicker, ConfirmDelete, LoadFailed, Chip and others
+  lib/                            fetch client, money and date formatting, useToday, validation, the saved mode, the Copilot's loop
+  components/                     Shell, ModeButton, Copilot, DataTable, RecordPicker, ConfirmDelete, LoadFailed, Chip and others
   crm/
-    queries.ts, deals.ts, Timeline.tsx and others
+    queries.ts, deals.ts, Timeline.tsx, copilotTools.ts and others
     forms/                        organization, contact, deal and activity forms
     board/                        Board, Column, DealCard
     charts/                       RevenueChart, DealsWonChart, SalesFunnel, PipelineBand
@@ -347,6 +352,7 @@ Accountable will grow from a sales CRM into a Business OS, including ERP, so the
 - **A router file holds its routes and their queries.** The dashboard's figures and funnel live in its router. A module outside `routers/` exists only because several files use it.
 - **`components/` and `lib/` hold only what any area could use.** Anything that knows about deals or contacts goes in `crm/`.
 - **Only `lib/api.ts` talks to the backend,** so every reply gets the same error handling.
+- **Each area brings its own Copilot tools.** `lib/copilot.ts`, the panel and `backend/accountable/copilot.py` know nothing about deals or contacts. The CRM's tools are in `crm/copilotTools.ts`, and `App.tsx` hands them to the shell.
 - **No extra layers.** No service or repository classes, base classes, generic routers that build routes for each record, or a folder per record type. Split a file when it's become hard to work in, not before.
 - **Tests stay flat for now.** Nothing imports them, so moving them later costs nothing.
 
@@ -366,6 +372,7 @@ Versions were checked on 2026-10-31. All of them accept React 19.3, and Tailwind
 | Searchable pickers | `cmdk` with Radix Popover, because Radix has no combobox |
 | Styling | Tailwind CSS 4, with the brand as theme tokens |
 | Forms | React Hook Form 7, Zod 4, `@hookform/resolvers` to connect them |
+| Copilot | OpenRouter's chat API, called from the backend with Python's own `urllib.request`. Zod 4 describes the tools' arguments. |
 | Dates | date-fns |
 | Messages | Sonner 2 |
 | Icons | The design reference's own icons in `components/Icon.tsx`, and lucide-react for any it doesn't show |
@@ -380,6 +387,7 @@ Versions were checked on 2026-10-31. All of them accept React 19.3, and Tailwind
 - **Drag and drop:** `@dnd-kit/core` was last released in December 2024, though it's still by far the most used, at about 40 million downloads a week. Its successor, `@dnd-kit/react`, is active but was still at 0.5.3 when checked. Accountable uses the stable package, whose React range covers React 19.
 - **Two TypeScripts:** the type check uses TypeScript 7, from `frontend/`. `typescript-eslint` can't read TypeScript 7 yet, because it has no JavaScript API, so the root has TypeScript 6.0 for ESLint alone. When `typescript-eslint` supports 7, the root one goes.
 - **ESLint 9:** `eslint-plugin-jsx-a11y` doesn't support ESLint 10 yet.
+- **Copilot:** no new package. The backend makes one plain request to OpenRouter for each step, which Python's own `urllib.request` covers, and httpx stays a test tool. Zod's `z.toJSONSchema` turns each tool's arguments into the schema the model is sent, so one Zod schema both describes and checks them. Answers are plain text, so there's no Markdown library either.
 - **Migrations:** Alembic is here because people have real data in the database, and later features will change the tables. Without migrations, the only way to pick up a new column would be a reset that wipes that data. Migrations run by themselves when the backend starts.
 
 ## Data model
@@ -492,6 +500,7 @@ All routes are under `/api` and use JSON. Validation errors return 422 with a me
 | `PATCH /activities/{id}` | Edit, including marking a follow-up done |
 | `DELETE /activities/{id}` | Delete |
 | `GET /dashboard` | Everything on the dashboard, in one reply |
+| `POST /copilot` | Body: `messages`, `tools`. Passes one step of a Copilot conversation to OpenRouter, and returns the model's message or a problem ([Copilot](specs/copilot.md#backend)). |
 
 The list routes return every row, and the table does its searching, sorting and paging in the browser. At these limits that's small and quick, and it makes typing in the search box feel instant.
 
@@ -506,12 +515,15 @@ A timeline merges activities and stage changes in the backend, removes duplicate
 - **Dragging:** a 6px move starts a drag, so a click still opens the deal. Keyboard dragging comes from dnd-kit's keyboard sensor, set to pick up and drop on Space only, because by default Enter would pick up the card instead of opening the deal. Cards are memoized to stay smooth at 500 deals. Columns aren't virtualized, because that conflicts with dropping a card anywhere. Each column is a droppable, and the board has one draggable that's pointed at a card as it's picked up. While a card is dragged, the others slide apart around a faint slot showing where it will land, and the gap closes behind it. `@dnd-kit/sortable` isn't used: its per-card hooks re-render every card each time a drag crosses a card, which took 241ms at 500 deals. The longest task on this board is about 70ms to 180ms, slowest on the first drags after loading.
 - **Dialogs inside dialogs:** a form in a second dialog, such as adding an organization from a picker, stops its submit event from going further. React passes events up through portals, so it would otherwise submit the form underneath too.
 - **Light and dark mode:** every color is a CSS variable in the `@theme` block of `styles.css`, and dark mode gives the same variables their dark values under `[data-mode="dark"]` on `<html>`. Components name tokens, never a mode or a color value, so nothing but `styles.css` knows dark mode exists. The charts already take `var(--color-...)` values, so they follow along. The choice is saved in `localStorage` as `accountable-mode`. A short script at the top of `index.html` reads it and sets `data-mode` and the page's `color-scheme` before anything draws. Vite's dev server delivers the styles through JavaScript, so for a moment there are none, and `color-scheme: dark` makes Chrome paint that moment dark rather than white. `color-scheme` also makes the browser's own date pickers, select lists and scrollbars follow the mode. If the saved choice can't be read, the app opens in light mode. Sonner's own color variables are set from the tokens in `styles.css`, in both modes.
+- **Copilot:** the browser runs the conversation, and its tools call the API through `lib/api.ts`, as the screens do. A confirmed change invalidates every query, as any other save does. [Copilot](specs/copilot.md#frontend) has the details.
 
 ## Screens
 
 ### Shell
 
-A rounded bar in the panel color across the top holds the Accountable wordmark, set in Instrument Sans, then the five sections with icons and labels, then at the far right the mode button and today's date. The current section is a Sea Green pill with Midnight text, in both modes.
+A rounded bar in the panel color across the top holds the Accountable wordmark, set in Instrument Sans, then the five sections with icons and labels, then at the far right the Copilot button, the mode button and today's date. The current section is a Sea Green pill with Midnight text, in both modes.
+
+The Copilot button shows lucide-react's Sparkles icon and the word Copilot, shaped like a section link. It takes the page color on hover and while its panel is open, and never the Sea Green pill, which only marks the current section. The panel floats on the right, below the bar ([Copilot](specs/copilot.md#screen)).
 
 The mode button sits just before the date. It's a 32px round icon button showing a moon in light mode and a sun in dark mode, both from lucide-react. Its label for screen readers says what it will do: "Switch to dark mode" or "Switch to light mode". On hover it takes the page color, like the section links.
 
@@ -525,7 +537,7 @@ The revenue chart is the one bold thing on this screen: a large figure over a so
 
 ```
 +-----------------------------------------------------------------------------+
-| Accountable  [Dashboard]  Organizations  Contacts  Deals  Pipeline  (moon) Oct 31, 2026 |
+| Accountable  [Dashboard]  Organizations  Contacts  Deals  Pipeline  (*) Copilot  (moon) Oct 31, 2026 |
 +-----------------------------------------------------------------------------+
 Dashboard   6 follow-ups overdue and 5 deals running late.
 
@@ -592,7 +604,7 @@ Dark mode keeps the brand skill's page and Sea Mist ink, but not its black panel
 |---|---|---|---|
 | Page | `#F0F4F5` | `#04232E` | Page background, row hover, inputs, secondary buttons, percentage pills |
 | Panel | `#FFFFFF` | `#0B3240` | Panels, cards, the top bar, the revenue figure's backing |
-| Raised | `#FFFFFF` | `#12404F` | Dialogs, picker lists, chart tooltips and messages, which float over the rest |
+| Raised | `#FFFFFF` | `#12404F` | Dialogs, picker lists, chart tooltips, messages and the Copilot panel, which float over the rest |
 | Ink | `#073B4C` Midnight | `#CDD8DB` Sea Mist | Body text and headings, the revenue line, the deals-won bars, the Won fill |
 | Ink on Won | `#CDD8DB` Sea Mist | `#073B4C` Midnight | Text on the Won fill |
 | Midnight | `#073B4C` | `#073B4C` | Text on Sea Green, Marigold and Coral, including on the revenue chart's fill |
@@ -611,7 +623,7 @@ Dark mode keeps the brand skill's page and Sea Mist ink, but not its black panel
 | Small chip, Alert | `#D23E62`, white text | Same | Late, Overdue and Lost chips, the connection message |
 | Late tint | `#FDECF1` | `#4B2436` | Late cards |
 | Veil | Midnight at 40% | Black at 50% | Behind dialogs |
-| Shadow | Midnight, 18% to 24% | Black, 40% to 50% | Dialogs, picker lists, chart tooltips, messages, the dragged card |
+| Shadow | Midnight, 18% to 24% | Black, 40% to 50% | Dialogs, picker lists, chart tooltips, messages, the dragged card, the Copilot panel |
 
 Small text meets 4.5:1 in both modes, and anything that isn't text, such as the focus ring, meets 3:1:
 
@@ -698,7 +710,7 @@ Numbers are always in JetBrains Mono, so columns of figures line up. Instrument 
 
 ### Motion
 
-The revenue line and its fill draw in once on load. Cards slide apart while one is dragged, and settle into place when dropped. Dialogs fade in quickly. Nothing else moves, and all of it stops under reduced motion. Switching between light and dark mode is instant, with no fade.
+The revenue line and its fill draw in once on load. Cards slide apart while one is dragged, and settle into place when dropped. Dialogs and the Copilot panel fade in quickly. Nothing else moves, and all of it stops under reduced motion. Switching between light and dark mode is instant, with no fade.
 
 ### Words
 
@@ -751,9 +763,10 @@ Where this file and the mockup disagree, this file is right.
 1. Check that Node is version 24 or later and that uv is installed. If not, say which is missing and how to get it, then stop.
 2. Run `npm install` if `node_modules` is missing, or if `package-lock.json` is more than 2 seconds newer than `node_modules/.package-lock.json`. Compare that file and not the folder, because the folder's date doesn't reliably change and a needless install would break offline starts. npm writes the two files less than a millisecond apart, hence the margin. If an install fails with `node_modules` already there, warn and carry on.
 3. Run `uv sync --frozen` on every start, with no date check. With nothing to do it takes about a millisecond and reaches no network. uv fetches Python 3.12 if needed.
-4. Start the backend and frontend with concurrently, using `uv run --no-sync`, so nothing reaches for the network after the first run.
-5. When both answer, print `Accountable is running at http://localhost:5173` and to keep the window open while using it.
-6. Ctrl+C stops both servers on every platform.
+4. Load `.env` into the environment, if there is one, with Node's own `process.loadEnvFile`, so the backend can read the Copilot's settings.
+5. Start the backend and frontend with concurrently, using `uv run --no-sync`, so nothing reaches for the network after the first run.
+6. When both answer, print `Accountable is running at http://localhost:5173` and to keep the window open while using it.
+7. Ctrl+C stops both servers on every platform.
 
 If a port is taken, stop and say "Port 5173 is in use. Is Accountable already running?". Scripts run through Node, with no shell-specific syntax, so they behave the same on all three platforms. Windows can't run `npm.cmd` directly with Node's `spawn`, so every process starts through one helper in `scripts/setup.mjs`.
 
@@ -761,9 +774,11 @@ If a port is taken, stop and say "Port 5173 is in use. Is Accountable already ru
 
 `data/accountable.db` is the default database path, and the `ACCOUNTABLE_DB` setting overrides it for tests.
 
+`.env` holds the Copilot's settings: `OPENROUTER_API_KEY`, and `OPENROUTER_MODEL`, which is `openrouter/free` when it's missing. Git ignores the file. `npm run dev` is the only command that loads it, so a change to it needs a restart, and the tests never see it. Without a key, everything but the Copilot works, and the Copilot's panel says how to add one.
+
 The large packages are listed in Vite's `optimizeDeps.include`, because finding a new package during a first visit makes Vite reload the page.
 
-`docs/STATUS.md` is where the run instructions live, because `README.md` is the course's own guide. Written for someone non-technical, it covers installing Node and uv, running `npm run dev`, keeping the window open, stopping with Ctrl+C, the seed and empty commands, and copying `data/accountable.db` as a backup.
+`docs/STATUS.md` is where the run instructions live, because `README.md` is the course's own guide. Written for someone non-technical, it covers installing Node and uv, running `npm run dev`, keeping the window open, stopping with Ctrl+C, the seed and empty commands, copying `data/accountable.db` as a backup, and getting an OpenRouter key for the Copilot and putting it in `.env`.
 
 ## Security
 
@@ -775,10 +790,12 @@ There's no sign-in, so the app relies on being reachable only from this computer
 - The API accepts only JSON request bodies.
 - Website links must be `http` or `https`, so a saved value can't run a script when clicked.
 - The database file stays out of git, which `.gitignore` already handles.
+- The OpenRouter key stays in `.env`, which git ignores, and in the backend. The browser never sees it, and the Copilot's route sends nothing but the conversation, the tools' descriptions and its rules.
+- The Copilot is the one part of the app that sends data off the computer, and its panel says so (CP4). Its tools reach only Accountable's own API, and it can change nothing without the user confirming each change on a card the app writes, so text stored in a record can't steer it into a change (CP18, CP19). Its answers are plain text, so nothing in them loads from another site.
 
 ## Testing
 
-`npm test` runs the type checks, tsc on the frontend, because Vite doesn't check types, and ty on the backend, then all three layers, and uses databases of its own. `scripts/checks.mjs` picks the database path once and passes it down. Pytest and Playwright refuse to start without it, or with a path inside `data/`, so a test can never wipe real data.
+`npm test` runs the type checks, tsc on the frontend, because Vite doesn't check types, and ty on the backend, then all three layers, and uses databases of its own. `scripts/checks.mjs` picks the database path once and passes it down. Pytest and Playwright refuse to start without it, or with a path inside `data/`, so a test can never wipe real data. In the same way, `npm test` empties `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` for pytest and the test servers, and nothing in a test run loads `.env`, so no test can reach a real model. The Copilot's tests use a scripted model instead ([Copilot](specs/copilot.md#testing)).
 
 **Backend (pytest)**, on a fresh temporary database each test:
 
@@ -842,6 +859,7 @@ There's no sign-in, so the app relies on being reachable only from this computer
 | Dashboard figures | H1 to H8, S1 | `e2e/dashboard.spec.ts` |
 | Five answers, two clicks | H9 | `e2e/problem.spec.ts`, then by hand, below |
 | Light and dark mode | L1 to L4 | `e2e/mode.spec.ts` |
+| Copilot | CP1 to CP21, C2 | `e2e/copilot.spec.ts`, `backend/tests/test_copilot.py`, `frontend/src/lib/copilot.test.ts`, `frontend/src/crm/copilotTools.test.ts`, `frontend/src/components/Copilot.test.tsx`, then by hand with a real model |
 | Look and brand | Visual design, L5 | By hand, against the design reference and the dark mode screenshots |
 | Layout, console, keyboard, Chrome | N3, Q2, Q3, Q4 | `e2e/quality.spec.ts` |
 | Speed at the limits | Q1 | `e2e/stress.spec.ts` |
@@ -849,4 +867,4 @@ There's no sign-in, so the app relies on being reachable only from this computer
 | When things go wrong | N4, N6, F10, F11, D1, P4 | `e2e/failures.spec.ts`, `frontend/src/crm/forms/forms.test.tsx`, `frontend/src/crm/queries.test.tsx` |
 | Layout rules | Layout rules | `backend/tests/test_layout.py`, `frontend/src/layout.test.ts` |
 
-**By hand:** tests can't settle everything. The app is also used in Chrome at 1440 by 900 and 1280 by 720 the way a salesperson would, including with an emptied database, after a restart and with the network off, and each screen is compared with the design reference, in light mode and dark mode. The project owner checks that someone with no instructions can answer the five questions from the dashboard (H9), and has the final say, including on how it looks. Passing tests is necessary, but it isn't enough.
+**By hand:** tests can't settle everything. The app is also used in Chrome at 1440 by 900 and 1280 by 720 the way a salesperson would, including with an emptied database, after a restart and with the network off, and each screen is compared with the design reference, in light mode and dark mode. The Copilot is tried with a real key and `openrouter/free` on the sample data, as [its area file](specs/copilot.md#testing) describes, because only a real model shows whether its answers are right. The project owner checks that someone with no instructions can answer the five questions from the dashboard (H9), and has the final say, including on how it looks. Passing tests is necessary, but it isn't enough.

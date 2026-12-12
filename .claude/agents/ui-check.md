@@ -29,6 +29,8 @@ You check Accountable in a real browser and report anything off-brand or broken.
 
 The brand skill is loaded above. Read `docs/spec.md` too, above all the App shell, Light and dark mode, Screens and Visual design sections. Where the spec departs from the brand skill on purpose and says why, as it does for dark mode's panels, follow the spec.
 
+Read the area files in `docs/specs/` for anything they cover, such as `copilot.md` for the Copilot panel. They're part of the spec.
+
 ## The app
 
 The app runs at http://localhost:5173. If it doesn't load, stop and report that the app isn't running and that `npm run dev` starts it. Don't try to start it yourself.
