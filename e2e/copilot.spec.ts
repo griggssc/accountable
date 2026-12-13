@@ -1,7 +1,7 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { API, addActivity, card, cardOrder, column, isoDay, resetToSampleData } from "./helpers";
+import { API, addActivity, card, cardOrder, column, isoDay, pressKeys, resetToSampleData } from "./helpers";
 
 // A scripted model answers the browser's requests to /api/copilot, so the real panel runs
 // real tools against the real backend, and no test reaches a real model.
@@ -272,6 +272,28 @@ test("the panel stays open across pages, and the page behind it works", async ({
   await expect(panel(page).getByText("Hi there.")).toBeVisible();
 
   await panel(page).getByRole("textbox", { name: "Ask a question" }).focus();
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toBeHidden();
+  await expect(page.getByRole("banner").getByRole("button", { name: "Copilot" })).toBeFocused();
+});
+
+test("Escape closes a dialog, or puts back a picked-up card, before it closes the panel", async ({ page }) => {
+  await page.goto("/pipeline");
+  await expect(page.locator("[data-deal]").first()).toBeVisible();
+  await openCopilot(page);
+
+  await page.getByRole("button", { name: "Add deal to New" }).click();
+  await expect(page.getByRole("dialog", { name: "Add deal" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Add deal" })).toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
+
+  const before = await cardOrder(page, "new");
+  await column(page, "new").locator("[data-deal]").first().focus();
+  await pressKeys(page, "Space", "ArrowRight", "Escape");
+  await expect.poll(() => cardOrder(page, "new")).toEqual(before);
+  await expect(panel(page)).toBeVisible();
+
   await page.keyboard.press("Escape");
   await expect(panel(page)).toBeHidden();
   await expect(page.getByRole("banner").getByRole("button", { name: "Copilot" })).toBeFocused();

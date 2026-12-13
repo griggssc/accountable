@@ -87,14 +87,14 @@ Built on the `copilot` branch, following `docs/changes/copilot/plan.md`. A Copil
 - **Frontend:** `lib/copilot.ts` runs the conversation, with at most 8 requests a question. `crm/copilotTools.ts` holds the CRM's eleven tools, and `components/Copilot.tsx` is the panel. `usualProbability` moved from the deal form to `crm/deals.ts`, beside the new `moveForecast`, which gives a move card's words.
 - **Settings:** `npm run dev` loads `.env` with Node's `process.loadEnvFile`, which never replaces a variable that's already set, even to empty. `npm test` sets both Copilot settings to empty for every layer, so no test reaches a real model.
 - **No new dependencies.**
-- **Tests:** `backend/tests/test_copilot.py`, `lib/copilot.test.ts`, `crm/copilotTools.test.ts`, `components/Copilot.test.tsx` and `e2e/copilot.spec.ts` are new, and the shell, deal and setup tests gained cases. The Tab counts in `e2e/quality.spec.ts` and `e2e/mode.spec.ts` went up by one for the new button. `npm run check` passes, with 1,825 tests.
+- **Tests:** `backend/tests/test_copilot.py`, `lib/copilot.test.ts`, `crm/copilotTools.test.ts`, `components/Copilot.test.tsx` and `e2e/copilot.spec.ts` are new, and the shell, deal and setup tests gained cases. The Tab counts in `e2e/quality.spec.ts` and `e2e/mode.spec.ts` went up by one for the new button. `npm run check` passes, with 1,828 tests.
 
 Changes to the spec, found while building:
 
 - CP12 said four kinds of change, then listed three. It now says three.
 - The Words table now gives the tool lines, and the after-card words for a move to an open stage, a logged call or email, and a failed save, which it hadn't given.
 - The Tools section now says lists keep the tables' order, that a move saves only the stage so the backend applies S1 and S9, and that a tool with no arguments accepts none at all, because some models send nothing.
-- The panel is an HTML `dialog` that isn't modal: that gives the panel with no veil that the spec describes, and lets it listen for Escape inside itself only. The text box's focus ring goes round the whole box.
+- The panel is an HTML `dialog` that isn't modal: that gives the panel with no veil that the spec describes. The text box's focus ring goes round the whole box.
 
 Looked at in Chrome at 1440 by 900 and 1280 by 720, in both modes, over the dashboard and the pipeline, with scripted replies, on a temporary database: a tool line, an answer holding Markdown and HTML shown as written, a move card, a problem, a long conversation scrolling inside the panel, and focus rings on every control in the panel. No console errors.
 
@@ -110,6 +110,9 @@ Left for the project owner to judge:
 
 - When the text box grows to five lines, the conversation above it doesn't scroll down to match, so the newest line can be partly hidden until the question is sent.
 - One answer used "- " at the start of its lines, despite the rule to answer in plain text. It shows as written, as CP9 intends.
+- The panel sits 12px below the top bar, but on a page that scrolls, the top bar scrolls away and leaves a gap above the panel. The spec doesn't say what should happen there.
+
+The ui-check agent then checked the button and panel in both modes, over every section, a deal and the unknown address. It found one departure from CP1: Escape closed the panel only with focus inside it. The panel now listens for Escape on the whole window, and closes only when no dialog, picker or picked-up card has used that Escape, which Radix and dnd-kit mark with `preventDefault`. Two Vitest cases in `Shell.test.tsx` and one end-to-end test cover it.
 
 ## Build progress
 

@@ -32,6 +32,16 @@ export function Copilot({ open, tools, onClose }: Props) {
     if (open) box.current?.focus();
   }, [open]);
 
+  // Escape closes it wherever focus is, unless a dialog, picker or drag on the page has used that Escape.
+  useEffect(() => {
+    if (!open) return;
+    function closeOnEscape(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [open, onClose]);
+
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [entries]);
@@ -82,7 +92,6 @@ export function Copilot({ open, tools, onClose }: Props) {
       id="copilot"
       aria-label="Copilot"
       open={open}
-      onKeyDown={(event) => event.key === "Escape" && onClose()}
       className="fixed top-20 right-5 bottom-3 left-auto z-30 m-0 hidden h-auto w-[400px] animate-fade-in flex-col rounded-panel border-0 bg-raised p-0 text-ink shadow-(--shadow-dialog) open:flex"
     >
       <div className="flex-none px-5 pt-4">

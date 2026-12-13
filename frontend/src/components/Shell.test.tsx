@@ -136,6 +136,29 @@ describe("the Copilot", () => {
     expect(document.activeElement).toBe(copilotButton());
   });
 
+  it("closes on Escape with focus on the page behind it", async () => {
+    openAt("/");
+    await user().click(copilotButton());
+    await user().click(screen.getByText("The dashboard page"));
+    expect(panel()).toBeTruthy();
+
+    await user().keyboard("{Escape}");
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(copilotButton());
+  });
+
+  it("stays open when another layer has already taken the Escape", async () => {
+    // Radix dialogs and pickers, and the board's keyboard drag, mark the Escape they use this way.
+    const otherLayer = (event: KeyboardEvent) => event.key === "Escape" && event.preventDefault();
+    document.addEventListener("keydown", otherLayer, { capture: true });
+    openAt("/");
+    await user().click(copilotButton());
+
+    await user().keyboard("{Escape}");
+    document.removeEventListener("keydown", otherLayer, { capture: true });
+    expect(panel()).toBeTruthy();
+  });
+
   it("closes from its Close button, and puts focus back on its button", async () => {
     openAt("/");
     await user().click(copilotButton());

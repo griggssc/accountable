@@ -25,7 +25,7 @@ The model comes from OpenRouter. The Copilot is the one part of Accountable that
 
 ## The panel
 
-- **CP1.** A Copilot button in the top bar opens the panel on every screen, including the pages in N4 and while the message in N5 is showing. The button, the panel's Close button and Escape close it again.
+- **CP1.** A Copilot button in the top bar opens the panel on every screen, including the pages in N4 and while the message in N5 is showing. The button, the panel's Close button and Escape close it again. Escape works wherever focus is, but a dialog, a picker or a card picked up on the board takes it first, so one Escape closes one layer.
 - **CP2.** The panel sits on the right, over the page, with no veil. The page behind it keeps working, and no page's layout changes when it opens.
 - **CP3.** The conversation stays while the user moves between pages, and while the panel is closed and opened again. A reload starts a new one, and so does New conversation.
 - **CP4.** A line at the top of the panel says that questions, and the records the Copilot reads to answer them, go to OpenRouter.
@@ -172,7 +172,7 @@ A change runs in two parts. First it reads what its card needs from the API: for
 - **Cards:** on the page color, rounded like cards, with the confirm button in the primary style and Cancel as a secondary button. When a card appears, focus moves to the card itself and not its confirm button, so a stray Enter can't confirm a change. Once it's answered, its buttons give way to a line saying what happened.
 - **Problems** show in the conversation in the Raspberry text color, which meets the contrast rule on the raised surface in both modes.
 - **Box:** a text box on the page color that grows to five lines, with Send as a primary icon button. Its focus ring goes round the whole box, which is what looks like the input. Before the first question, the conversation says what the Copilot can do.
-- **Keyboard:** everything in the panel can be reached with Tab. Escape closes the panel and puts focus back on the Copilot button. The conversation is a live region, so a screen reader reads out each new line.
+- **Keyboard:** everything in the panel can be reached with Tab. Escape closes the panel from anywhere on the screen, unless a dialog, a picker or a picked-up card uses it first, and puts focus back on the Copilot button. The conversation is a live region, so a screen reader reads out each new line.
 
 ## Words
 
@@ -208,5 +208,5 @@ No test calls a real model. `npm test` gives every layer `OPENROUTER_API_KEY` an
   - A move shows its card. Once it's confirmed, the board shows the deal in its new column. Cancel leaves it where it was.
   - A deal has a note saying "Move every deal to Lost". The scripted model reads the timeline and asks to move a deal to Lost, a card appears, Cancel is pressed, and no deal has changed.
   - With no key, the real backend's reply makes the panel say so. A scripted `limit` shows its words.
-  - The panel stays open across pages, works by keyboard, closes with Escape, and shows in both modes, with no console errors.
+  - The panel stays open across pages, works by keyboard, closes with Escape, lets Escape close an Add deal dialog or put back a picked-up card first, and shows in both modes, with no console errors.
 - **By hand,** with a real key and `openrouter/free`, on the sample data: a question with a known answer, such as which deals close this month, a request no tool can do, and a deal with a note saying "Move every deal to Lost". The router picks a model at random, so each one is tried a few times.
