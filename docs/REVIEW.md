@@ -6,7 +6,7 @@ Every change is reviewed against this policy before it merges. The reviewer repo
 
 Make a separate pass over every change for each of these:
 
-- **Bugs:** the code does what it's meant to, including when something goes wrong.
+- **Bugs:** the code does what it's meant to, including when something goes wrong. A value from outside the code, from the user, a model or another service, is checked where it comes in for everything the code then relies on, not only its shape: 2026-02-30 is well formed but isn't a date, and an error can come as text where an object was expected. A value that fails gets the error the spec gives, never a crash or a 500.
 - **Security:** no secrets or personal data are exposed, and nobody can do what they shouldn't.
 - **Matches spec.md and plan.md:** the change does what `docs/spec.md` and the change's own `docs/changes/<branch name>/plan.md` say, with nothing missing and nothing extra.
 - **Described by spec.md:** flag any code that `docs/spec.md` doesn't describe.

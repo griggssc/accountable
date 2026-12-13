@@ -2,7 +2,15 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { envGuardReply, isEnvFile, isReadOnlyCommand, shorten, stopHookReply } from "./agent-hooks.mjs";
+import {
+  envGuardReply,
+  isEnvFile,
+  isReadOnlyCommand,
+  pythonGuardReply,
+  runsBarePython,
+  shorten,
+  stopHookReply,
+} from "./agent-hooks.mjs";
 
 const HERE = import.meta.dirname;
 
@@ -104,6 +112,49 @@ describe("isReadOnlyCommand", () => {
     expect(blocked.reply.hookSpecificOutput.permissionDecisionReason).toContain("git diff");
 
     expect(hook("agent-guard-read-only.mjs", { tool_name: "Bash", tool_input: { command: "git diff" } })).toEqual({
+      code: 0,
+      reply: null,
+    });
+  });
+});
+
+describe("runsBarePython", () => {
+  it.each([
+    "python3 - <<'EOF'\nprint(1)\nEOF",
+    "python -c 'print(1)'",
+    "cd frontend/src && python3 - <<'EOF'\nEOF",
+    "ls; python3 script.py",
+    "/usr/bin/python3 -V",
+    "DEBUG=1 python3 script.py",
+  ])("knows %s runs Python without uv", (command) => expect(runsBarePython(command)).toBe(true));
+
+  it.each([
+    "uv run python -c 'print(1)'",
+    "uv run --frozen python - <<'EOF'\nfrom pathlib import Path\nEOF",
+    "uv run --no-sync pytest -q",
+    "grep -rn python3 docs",
+    `echo "run python3 here"`,
+    "ls .venv/bin/python3",
+  ])("knows %s doesn't", (command) => expect(runsBarePython(command)).toBe(false));
+});
+
+describe("pythonGuardReply", () => {
+  it("stops a shell command that runs Python without uv, and says what to run instead", () => {
+    const reply = pythonGuardReply({ tool_name: "Bash", tool_input: { command: "python3 script.py" } });
+    expect(denied(reply)).toBe(true);
+    expect(reply.hookSpecificOutput.permissionDecisionReason).toContain("uv run python");
+  });
+
+  it("lets other commands run", () => {
+    expect(pythonGuardReply({ tool_name: "Bash", tool_input: { command: "uv run python script.py" } })).toBeNull();
+  });
+
+  it("answers Claude Code through the hook script", () => {
+    const blocked = hook("agent-guard-python.mjs", { tool_name: "Bash", tool_input: { command: "python3 -V" } });
+    expect(blocked.code).toBe(0);
+    expect(blocked.reply.hookSpecificOutput).toMatchObject({ hookEventName: "PreToolUse", permissionDecision: "deny" });
+
+    expect(hook("agent-guard-python.mjs", { tool_name: "Bash", tool_input: { command: "uv run python -V" } })).toEqual({
       code: 0,
       reply: null,
     });

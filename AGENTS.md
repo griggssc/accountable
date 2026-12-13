@@ -22,12 +22,12 @@ The project owner makes the commits. Don't commit unless asked, and don't put co
 
 Run `npm run check` from the project root before calling any work finished, and fix failures until it passes. Fix the code, not the rules: don't add disable comments, ignores or exclusions, or loosen a setting. If a rule doesn't suit this project, ask first.
 
-It runs Prettier, ESLint, ruff format, ruff check and gitleaks, then everything `npm test` runs, ends with a summary, and exits with an error if any of them failed. `npm run format` fixes the formatting. `npm run check:quick` leaves out the end-to-end tests, for checking as you go.
+It runs Prettier, ESLint, ruff format, ruff check and gitleaks, then everything `npm test` runs, ends with a summary, and exits with an error if any of them failed. `npm run format` fixes the formatting: run it first, so a formatting slip doesn't cost a full run. `npm run check:quick` leaves out the end-to-end tests, for checking as you go. Read the end of the output rather than filtering it, since that's where the summary is. A failed end-to-end test's error and page snapshot are in a `.md` file in `playwright-report/main/data/`.
 
 `npm test` runs the type checks (tsc and ty), the backend unit tests (pytest), the frontend unit tests (Vitest) and the end-to-end tests (Playwright). Unit test coverage under 80% fails it. It takes about two minutes on 10 cores, and uses its own temporary databases. It picks the number of end-to-end workers from the machine's cores and memory. `ACCOUNTABLE_TEST_WORKERS=2 npm test` sets it by hand.
 
 Pytest and Playwright refuse to start on their own, because `npm test` is what sets up those databases.
 
-Hooks run some of this for you. Before each commit, lefthook formats the staged files, then runs the lint, type and secrets checks; don't skip it with `--no-verify`. When you finish a turn, a hook runs `npm run check:quick` and sends any failure back to you, once. Another hook stops any edit to `.env`, including any shell command that names it.
+Hooks run some of this for you. Before each commit, lefthook formats the staged files, then runs the lint, type and secrets checks; don't skip it with `--no-verify`. When you finish a turn, a hook runs `npm run check:quick` and sends any failure back to you, once. Another hook stops any edit to `.env`, including any shell command that names it, even in a search pattern or a script's text: search with the Grep tool and edit with the Edit tool instead. A third stops `python` and `python3` run on their own: run Python with `uv run`.
 
 On every push, GitHub Actions runs gitleaks and then `npm run check:quick`, from `.github/workflows/ci.yml`. CI leaves out the end-to-end tests, so `npm run check` on your own computer is the only run of them: run it before each merge. They leave a report, with a screenshot of each failure, in `playwright-report/`.

@@ -16,6 +16,18 @@
           }
         ],
         "matcher": "Edit|MultiEdit|Write|NotebookEdit|Bash|PowerShell"
+      },
+      {
+        "hooks": [
+          {
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/scripts/agent-guard-python.mjs"
+            ],
+            "command": "node",
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash"
       }
     ],
     "Stop": [

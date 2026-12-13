@@ -30,6 +30,7 @@ Three hooks run the checks without anyone having to remember them:
 - **Before each commit:** lefthook formats the staged files and adds the changes to the commit, then runs ESLint, ruff check, tsc, ty and gitleaks. It leaves out the tests and takes a few seconds. `npm install` sets it up.
 - **When the coding agent finishes a turn:** a hook runs `npm run check:quick` and sends any failure back to the agent, once a turn, so it can't loop.
 - **Edits to `.env`:** a hook stops the agent's file tools on any file called `.env`, and any shell command that names it.
+- **Python without uv:** a hook stops a shell command that starts `python` or `python3` on its own, and says to use `uv run python`.
 
 Testing them showed that gitleaks only said how many secrets it found, not where, in the hook and in `npm run check` alike. Both now name the file and line, with the secret hidden. `npm run check:quick -- --failures-only` is new: it shows only what failed, and the agent's hook sends that.
 
@@ -55,6 +56,17 @@ It was first run on `dark-mode`, before that branch's review fixes, using the re
 
 `docs/IMPROVE.md` now says where to look for what went wrong and keeps a list of mistakes seen once, so the next run can tell when one comes back. This section and the third review's open items above were brought up to date.
 
+The second run was on `copilot`, after the review fixes. It used the review's two Important findings, the four sessions on the branch and, to find earlier times, the sessions on every other branch. Six mistakes had happened more than once:
+
+- **Input trusted by its shape:** both of the review's findings were a value from outside, a model's date or OpenRouter's reply, that passed its check and then crashed the code that used it. The first `mvp` review found the same with text and times. The build had even taken out a check on OpenRouter's reply as defensive. `docs/REVIEW.md`'s Bugs pass now asks for this. A line for `docs/STANDARDS.md` is suggested to the owner, since that file is theirs.
+- **A flaky end-to-end test:** "switching keeps what's on screen" in `e2e/mode.spec.ts` failed on `subagents` and again on `copilot`, with the same error, and passed on a rerun each time. It scrolled before the organizations had loaded, when the page was too short to scroll. A copy of the test with the list held back a second failed the same way. The test now waits for the rows first.
+- **Python without uv:** the build ran a bare `python3` 19 times, mostly to edit files, and the review fixes once, against the owner's rule. A new hook, `scripts/agent-guard-python.mjs`, stops it. Run over the 587 shell commands in this project's sessions, it stops all 21 bare uses and nothing else.
+- **The `.env` hook stopped a search or an edit:** four times on `copilot`, because a search pattern or a script's text named the file. `AGENTS.md` now says to search with the Grep tool and edit with the Edit tool.
+- **Formatting failed a full check:** Prettier or ruff format failed `npm run check` on `main`, `subagents` and twice on `copilot`. `AGENTS.md` now says to run `npm run format` first.
+- **The check's output was filtered away:** on `subagents` and `copilot`, a filter lost the summary or the failure, and the check was run again or its report searched. `AGENTS.md` now says to read the end of the output, and where a failed end-to-end test's error is.
+
+Three more were seen once and went into `docs/IMPROVE.md`'s Seen once. The routine itself now says how to pick a branch's sessions, to look on other branches for earlier times, and to treat a test that failed and then passed as a mistake to find.
+
 ## Subagents
 
 Two project subagents are in `.claude/agents/`, both on Sonnet:
@@ -62,7 +74,7 @@ Two project subagents are in `.claude/agents/`, both on Sonnet:
 - **reviewer** reviews a branch, a commit or a range against `docs/REVIEW.md`, including work not yet committed, and reports Important findings, then at most five nits. Claude Code can't limit a subagent's shell through its tool list, so the reviewer has a hook of its own, `scripts/agent-guard-read-only.mjs`. It lets the shell run only commands that read, such as `git diff`, `git show`, `git grep` and `grep`, and stops anything else with a message saying what's allowed. Its decisions are tested in `scripts/agent-hooks.test.mjs`.
 - **ui-check** opens the running app with the Playwright MCP server, saves a screenshot of each page in `.playwright-mcp/`, checks it against the brand skill and the spec, and reports what's broken or off-brand. It has no shell or edit tools, and it never saves or deletes a record, because the app holds real data.
 
-Claude Code loads new subagents when a session starts, so restart it before using them. The reviewer's hook runs only once the folder is trusted. Neither subagent has been tried in a session yet.
+Claude Code loads new subagents when a session starts, so restart it before using them. The reviewer's hook runs only once the folder is trusted. Both were first used on `copilot`: ui-check found that Escape closed the panel only with focus inside it, and the reviewer found the two bugs fixed after review.
 
 ## Dark mode
 

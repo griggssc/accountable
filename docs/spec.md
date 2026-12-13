@@ -310,8 +310,9 @@ scripts/
   test-report.mjs                 turns what each test runner wrote into the summary that ends npm test
   agent-check-on-stop.mjs         the coding agent's hook that runs npm run check:quick when it finishes a turn
   agent-guard-env.mjs             the coding agent's hook that stops any edit to .env
+  agent-guard-python.mjs          the coding agent's hook that stops Python run without uv
   agent-guard-read-only.mjs       the reviewer subagent's hook that lets its shell run only commands that read
-  agent-hooks.mjs                 what those three hooks decide
+  agent-hooks.mjs                 what those four hooks decide
   setup.test.mjs, test-plan.test.mjs, test-report.test.mjs, agent-hooks.test.mjs
 backend/accountable/
   main.py                         app, trusted hosts, JSON-only check, startup, routers
@@ -831,6 +832,7 @@ There's no sign-in, so the app relies on being reachable only from this computer
 - Before each commit, lefthook formats the staged files with Prettier and ruff and adds the changes to the commit. Then it runs ESLint and ruff check on those files, tsc and ty on the whole project, and gitleaks on what's staged. It leaves out the tests, so a commit takes a few seconds. `npm install` sets it up. If a staged file also has unstaged changes on the lines formatting touches, lefthook stops the commit and leaves both as they were, rather than mix them.
 - When the coding agent finishes a turn, a hook in `.claude/settings.json` runs `npm run check:quick -- --failures-only` and sends what failed back to the agent to fix. It does that once a turn: the next time the agent stops, the hook lets it, so it can't loop. The check takes about 30 seconds, so every turn ends with that wait.
 - Another hook stops the agent's file tools from changing any file called `.env`, and stops any shell command that names `.env`, because a command can change a file in too many ways to tell a read from a write. It guards against mistakes. It isn't a sandbox: a command could still reach the file without naming it. If the hook itself fails, the edit or command is stopped too.
+- A third hook stops a shell command that starts `python` or `python3` on its own, at the start of the command or after `&&`, `;` or `|`, and says to use `uv run python` instead. Bare Python is the system's, without the project's packages. `uv run python`, and a mention of python in quotes or as an argument, as in `grep python3`, still run.
 - The reviewer subagent has a hook of its own, in `.claude/agents/reviewer.md`, that lets its shell run only commands that read: `git diff`, `git log`, `git show`, `git status`, `git merge-base`, `git rev-parse`, `git ls-files`, `git blame` and `git grep`, and `grep`, `cat`, `head`, `tail`, `wc`, `ls` and `cd`, joined with `|`, `&&` or `;`. It stops anything else, any `>` into a file, and any nested command in `$(...)` or backquotes, and its message says what it allows. Quoted text counts as an argument, so a search for `a|b` or `=>` still runs. Like the `.env` hook, it guards against mistakes and isn't a sandbox, and if it fails, the command is stopped. Claude Code runs a hook in an agent file only once the folder is trusted.
 
 **Subagents:** two project subagents in `.claude/agents/`, both on Sonnet. Claude Code loads new ones when a session starts.

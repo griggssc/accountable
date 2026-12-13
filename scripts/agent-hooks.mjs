@@ -87,6 +87,32 @@ export function isReadOnlyCommand(command) {
     .every(readsOnly);
 }
 
+const PYTHON_REASON =
+  "This project runs Python through uv: use uv run python for a script, or uv run with the tool's name. " +
+  "A bare python or python3 is the system's Python, without the project's packages.";
+
+const PYTHON_PROGRAM = /^(?:.*\/)?python3?$/;
+const SETTING = /^\w+=/;
+
+/** True for a shell command that starts python or python3 itself, rather than through uv run. */
+export function runsBarePython(command) {
+  return command
+    .replace(QUOTED, "''")
+    .split(COMMAND_SEPARATOR)
+    .map((part) =>
+      part
+        .trim()
+        .split(/\s+/)
+        .filter((word) => !SETTING.test(word)),
+    )
+    .some(([program = ""]) => PYTHON_PROGRAM.test(program));
+}
+
+/** The coding agent's PreToolUse hook's answer to a shell command: null lets it run. */
+export function pythonGuardReply({ tool_input: toolInput = {} }) {
+  return runsBarePython(toolInput.command ?? "") ? denyReply(PYTHON_REASON) : null;
+}
+
 /** The reviewer's PreToolUse hook's answer to a shell command: null lets it run. */
 export function readOnlyGuardReply({ tool_input: toolInput = {} }) {
   return isReadOnlyCommand(toolInput.command ?? "") ? null : denyReply(READ_ONLY_REASON);
