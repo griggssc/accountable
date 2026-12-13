@@ -3,6 +3,7 @@
 import io
 import json
 from email.message import Message
+from http.client import BadStatusLine, IncompleteRead
 from typing import Any
 from urllib.error import HTTPError, URLError
 
@@ -15,7 +16,7 @@ TOOLS = [{"type": "function", "function": {"name": "get_dashboard", "description
 TOOL_CALL = {"id": "call_1", "type": "function", "function": {"name": "get_dashboard", "arguments": "{}"}}
 
 
-def reply_with(content: str | None = None, tool_calls: list | None = None, **message: Any) -> dict:
+def reply_with(content: str | list | None = None, tool_calls: list | None = None, **message: Any) -> dict:
     return {
         "id": "gen-1",
         "choices": [{"message": {"role": "assistant", "content": content, "tool_calls": tool_calls, **message}}],
@@ -125,7 +126,15 @@ def test_each_error_status_gives_its_problem(api, openrouter, status, problem):
     assert ask(api) == {"problem": problem}
 
 
-@pytest.mark.parametrize("error", [URLError("Name or service not known"), TimeoutError("timed out")])
+@pytest.mark.parametrize(
+    "error",
+    [
+        URLError("Name or service not known"),
+        TimeoutError("timed out"),
+        IncompleteRead(b'{"choices": [', 512),
+        BadStatusLine("garbled"),
+    ],
+)
 def test_no_connection_or_no_reply_in_time_is_unreachable(api, openrouter, error):
     openrouter.answer = error
     assert ask(api) == {"problem": "unreachable"}
@@ -150,6 +159,22 @@ def test_an_error_inside_a_choice_is_read_by_its_code(api, openrouter):
 
 @pytest.mark.parametrize("answer", [reply_with(None), reply_with(""), reply_with("  ", []), {"choices": []}, b"<html>"])
 def test_a_reply_with_nothing_to_use_or_that_isnt_json_failed(api, openrouter, answer):
+    openrouter.answer = answer
+    assert ask(api) == {"problem": "failed"}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"error": "Provider returned error"},
+        reply_with([{"type": "text", "text": "Two deals"}]),
+        reply_with([{"type": "text", "text": "Looking"}], [TOOL_CALL]),
+        reply_with(None, ["get_dashboard"]),
+        {"choices": "none"},
+        [],
+    ],
+)
+def test_a_reply_of_an_unexpected_shape_failed(api, openrouter, answer):
     openrouter.answer = answer
     assert ask(api) == {"problem": "failed"}
 

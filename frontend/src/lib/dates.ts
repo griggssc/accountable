@@ -1,4 +1,9 @@
-import { format, parseISO } from "date-fns";
+import { format, isValid, parseISO } from "date-fns";
+
+/** A real calendar date written as YYYY-MM-DD, so 2026-02-30 isn't one. */
+export function isIsoDate(text: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) && isValid(parseISO(text));
+}
 
 export function formatDate(value: string): string {
   return format(parseISO(value), "MMM d, yyyy");

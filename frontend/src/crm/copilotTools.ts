@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { api } from "../lib/api";
 import { change, lookUp, type Tool } from "../lib/copilot";
-import { formatDate, formatShortDate, todayIso } from "../lib/dates";
+import { formatDate, formatShortDate, isIsoDate, todayIso } from "../lib/dates";
 import { capitalize } from "../lib/words";
 import { STAGE_NAMES, isLate, isOpen, moveForecast } from "./deals";
 import type {
@@ -26,10 +26,7 @@ const STAGE = z.enum(["new", "qualified", "proposal", "negotiation", "won", "los
 const STATUS = z.enum(["lead", "qualified", "customer"]);
 const ID = z.int().describe("The record's id");
 const SEARCH = z.string().optional().describe("Text to look for in any text field, ignoring case");
-const DATE = z
-  .string()
-  .refine((text) => /^\d{4}-\d{2}-\d{2}$/.test(text), "Use a date like 2026-10-31")
-  .describe("A date, as YYYY-MM-DD");
+const DATE = z.string().refine(isIsoDate, "Use a real date like 2026-10-31").describe("A date, as YYYY-MM-DD");
 
 const STATUS_NOUNS: Record<Status, string> = { lead: "leads", qualified: "qualified contacts", customer: "customers" };
 const RECORD_PATHS = { organization: "organizations", contact: "contacts", deal: "deals" };

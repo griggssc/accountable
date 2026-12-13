@@ -6,6 +6,7 @@ The browser runs the conversation and the tools. This only holds the key and mak
 import json
 import os
 from datetime import date
+from http.client import HTTPException
 from typing import Annotated, Any, Literal
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -33,8 +34,24 @@ class CopilotRequest(BaseModel):
 
 
 class ModelMessage(BaseModel):
-    content: str | None
-    tool_calls: list[dict[str, Any]] | None
+    content: str | None = None
+    tool_calls: list[dict[str, Any]] | None = None
+
+
+class ReplyError(BaseModel):
+    code: Any = None
+
+
+class Choice(BaseModel):
+    message: ModelMessage | None = None
+    error: ReplyError | None = None
+
+
+class OpenRouterReply(BaseModel):
+    """The parts of OpenRouter's reply that Accountable reads. A reply of any other shape fails to validate."""
+
+    choices: list[Choice] | None = None
+    error: ReplyError | None = None
 
 
 class MessageReply(BaseModel):
@@ -70,7 +87,7 @@ def problem_for(code: object) -> Problem:
     return PROBLEM_BY_CODE.get(code, "failed") if isinstance(code, int) else "failed"
 
 
-def call_openrouter(key: str, body: dict[str, Any]) -> dict[str, Any]:
+def call_openrouter(key: str, body: dict[str, Any]) -> object:
     request = Request(
         OPENROUTER_URL,
         data=json.dumps(body).encode(),
@@ -81,17 +98,17 @@ def call_openrouter(key: str, body: dict[str, Any]) -> dict[str, Any]:
         return json.load(reply)
 
 
-def read_reply(payload: dict[str, Any]) -> MessageReply | ProblemReply:
+def read_reply(payload: object) -> MessageReply | ProblemReply:
     """The model's text and tool requests, or the problem OpenRouter reported, even inside a 200 reply."""
-    choice = (payload.get("choices") or [{}])[0]
-    error = payload.get("error") or choice.get("error")
+    reply = OpenRouterReply.model_validate(payload)
+    choice = reply.choices[0] if reply.choices else Choice()
+    error = reply.error or choice.error
     if error:
-        return ProblemReply(problem=problem_for(error.get("code")))
-    message = choice.get("message") or {}
-    content, tool_calls = message.get("content"), message.get("tool_calls")
-    if not (content and content.strip()) and not tool_calls:
+        return ProblemReply(problem=problem_for(error.code))
+    message = choice.message or ModelMessage()
+    if not (message.content and message.content.strip()) and not message.tool_calls:
         return ProblemReply(problem="failed")
-    return MessageReply(message=ModelMessage(content=content, tool_calls=tool_calls or None))
+    return MessageReply(message=ModelMessage(content=message.content, tool_calls=message.tool_calls or None))
 
 
 @router.post("/copilot")
@@ -106,11 +123,11 @@ def copilot(request: CopilotRequest, today: Today) -> MessageReply | ProblemRepl
         "tools": request.tools,
     }
     try:
-        payload = call_openrouter(key, body)
+        return read_reply(call_openrouter(key, body))
     except HTTPError as error:
         return ProblemReply(problem=problem_for(error.code))
-    except OSError:
+    except (OSError, HTTPException):
         return ProblemReply(problem="unreachable")
     except ValueError:
+        # A reply that isn't JSON, or isn't the shape OpenRouter sends: ValidationError is a ValueError.
         return ProblemReply(problem="failed")
-    return read_reply(payload)

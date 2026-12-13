@@ -96,8 +96,8 @@ The browser runs the conversation. The backend holds the key and passes each req
 | 401 | `bad_key` |
 | 402 | `no_credit` |
 | 429 | `limit` |
-| No connection, or no reply within 60 seconds | `unreachable` |
-| Any other error, or a reply with neither text nor tools | `failed` |
+| No connection, a connection that breaks off mid-reply, or no reply within 60 seconds | `unreachable` |
+| Any other error, a reply that isn't the shape OpenRouter sends, or a reply with neither text nor tools | `failed` |
 
 OpenRouter sometimes reports a provider's error inside a 200 reply, with a code of its own. That code is read the same way as a status.
 
@@ -107,7 +107,7 @@ OpenRouter sometimes reports a provider's error inside a 200 reply, with a code 
 
 ## Tools
 
-Each area brings its own tools, so `lib/copilot.ts` knows nothing about deals. The CRM's are in `crm/copilotTools.ts`, and `App.tsx` hands them to the shell. Each tool has a name, a description for the model, its arguments as a Zod schema, a label for its line, and what it runs. The schema gives both what the model is sent, through Zod's `z.toJSONSchema`, and the check on what the model sends back. A request that fails the check isn't run, and the model is told what was wrong.
+Each area brings its own tools, so `lib/copilot.ts` knows nothing about deals. The CRM's are in `crm/copilotTools.ts`, and `App.tsx` hands them to the shell. Each tool has a name, a description for the model, its arguments as a Zod schema, a label for its line, and what it runs. The schema gives both what the model is sent, through Zod's `z.toJSONSchema`, and the check on what the model sends back. A request that fails the check isn't run, and the model is told what was wrong. A date must be a real one as YYYY-MM-DD, so 2026-02-30 fails the check.
 
 Look-ups return the API's own JSON. Lists are searched and filtered in the browser, as the tables are, and return at most 50 rows with the number found, so a large database can't overflow the model. They're in the tables' default order: deals by close date, earliest first, and organizations and contacts by name. Search matches the way T2 does: any text field, ignoring case. A tool that takes no arguments accepts none at all, because some models send nothing rather than `{}`.
 
@@ -201,8 +201,8 @@ A change runs in two parts. First it reads what its card needs from the API: for
 
 No test calls a real model. `npm test` gives every layer `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` set to empty. The copies of the app that end-to-end tests start through `npm run dev` load `.env`, but loading it never replaces a setting that's already set, so they see no key either.
 
-- **Backend (pytest), `backend/tests/test_copilot.py`:** a stand-in takes the place of the call to OpenRouter, records what it was sent and answers as told. The tests check that the rules go first, with today's date, that the model is `openrouter/free` unless `OPENROUTER_MODEL` names another, that no key gives `no_key` with no request made, that each row of the problem table gives its problem, and that only the text and tool requests come back. `test_every_route.py` takes in `POST /api/copilot` by itself, from the app's own list of routes.
-- **Frontend (Vitest):** `lib/copilot.test.ts` drives the loop with a scripted model through `mockApi`: look-ups run and show their lines, a change waits for its card, Cancel skips the rest of the step, a request that fails its schema goes back to the model, the 8-request limit holds, and each problem shows its words. `crm/copilotTools.test.ts` covers each tool's filters, such as deals closing this month, and each card's words, including Won, Lost and a deal already at its stage. `components/Copilot.test.tsx` covers the panel, including an answer holding Markdown, HTML, a link and an image, which shows as plain text and loads nothing.
+- **Backend (pytest), `backend/tests/test_copilot.py`:** a stand-in takes the place of the call to OpenRouter, records what it was sent and answers as told. The tests check that the rules go first, with today's date, that the model is `openrouter/free` unless `OPENROUTER_MODEL` names another, that no key gives `no_key` with no request made, that each row of the problem table gives its problem, including a reply that breaks off or comes in an unexpected shape, and that only the text and tool requests come back. `test_every_route.py` takes in `POST /api/copilot` by itself, from the app's own list of routes.
+- **Frontend (Vitest):** `lib/copilot.test.ts` drives the loop with a scripted model through `mockApi`: look-ups run and show their lines, a change waits for its card, Cancel skips the rest of the step, a request that fails its schema goes back to the model, the 8-request limit holds, and each problem shows its words. `crm/copilotTools.test.ts` covers each tool's filters, such as deals closing this month, that a date must be a real one, and each card's words, including Won, Lost and a deal already at its stage. `components/Copilot.test.tsx` covers the panel, including an answer holding Markdown, HTML, a link and an image, which shows as plain text and loads nothing.
 - **End to end (Playwright), `e2e/copilot.spec.ts`:** a scripted model answers the browser's requests to `/api/copilot`, through Playwright's `page.route`, so the real panel runs real tools against the real backend.
   - A question about the deals closing this month shows its tool line, then the answer.
   - A move shows its card. Once it's confirmed, the board shows the deal in its new column. Cancel leaves it where it was.

@@ -137,6 +137,14 @@ describe("find_deals", () => {
   it("refuses a date that isn't YYYY-MM-DD", () => {
     expect(tool("find_deals").args.safeParse({ close_from: "December 1" }).success).toBe(false);
   });
+
+  it.each(["2026-02-30", "2026-13-01", "2026-04-31", "2027-02-29"])("refuses %s, which isn't a real date", (date) => {
+    expect(tool("find_deals").args.safeParse({ close_to: date }).success).toBe(false);
+  });
+
+  it("takes Feb 29 in a leap year", () => {
+    expect(tool("find_deals").args.safeParse({ close_to: "2028-02-29" }).success).toBe(true);
+  });
 });
 
 describe("lists", () => {
