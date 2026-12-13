@@ -1,4 +1,4 @@
-import type { Deal, Meta, MoveResult, Stage } from "./queries";
+import type { Contact, Deal, Meta, MoveResult, Stage } from "./queries";
 
 export const STAGES: Stage[] = ["new", "qualified", "proposal", "negotiation", "won", "lost"];
 export const OPEN_STAGES: Stage[] = ["new", "qualified", "proposal", "negotiation"];
@@ -14,6 +14,10 @@ export const STAGE_NAMES: Record<Stage, string> = {
 
 export function isOpen(stage: Stage): boolean {
   return OPEN_STAGES.includes(stage);
+}
+
+export function usualProbability(usual: Meta["stages"], stage: Stage): number | undefined {
+  return usual.find((item) => item.key === stage)?.probability;
 }
 
 /**
@@ -76,6 +80,38 @@ export function moveMessage({ deal, changes }: MoveResult): string | null {
   return parts.join(" ");
 }
 
+export type MoveForecast = {
+  question: string;
+  changes: string[];
+  /** What changed, once the server has saved the move. */
+  afterSave: (saved: Deal) => string;
+};
+
+/** What a move will change under S1, in words, before it's made. */
+export function moveForecast(
+  deal: Deal,
+  stage: Stage,
+  usual: Meta["stages"],
+  mainContact: Pick<Contact, "name" | "status"> | null,
+): MoveForecast {
+  const closes = !isOpen(stage);
+  const newCustomer = stage === "won" && mainContact && mainContact.status !== "customer" ? mainContact.name : null;
+  const changes = closes ? ["Close date will be set to today."] : [];
+  changes.push(`Probability will be ${usualProbability(usual, stage)}%.`);
+  if (newCustomer) changes.push(`${newCustomer} will become a customer.`);
+  const journey = `from ${STAGE_NAMES[deal.stage]} to ${STAGE_NAMES[stage]}`;
+
+  return {
+    question: `Move ${deal.name} ${journey}?`,
+    changes,
+    afterSave: (saved) =>
+      moveMessage({
+        deal: saved,
+        changes: { close_date: closes ? saved.close_date : null, new_customer: newCustomer },
+      }) ?? `Moved ${journey}.`,
+  };
+}
+
 /**
  * The board's best guess at what a move will do, so it can show straight away.
  * The server's reply always replaces it.
@@ -87,7 +123,7 @@ export function applyMove(deals: Deal[], move: Move, usual: Meta["stages"], toda
   const changed = moving.stage !== move.stage;
   const moved: Deal = { ...moving, stage: move.stage };
   if (changed) {
-    moved.probability = usual.find((stage) => stage.key === move.stage)?.probability ?? moving.probability;
+    moved.probability = usualProbability(usual, move.stage) ?? moving.probability;
     moved.expected_revenue = expectedRevenue(moved.value, moved.probability);
     if (!isOpen(move.stage)) moved.close_date = today;
   }

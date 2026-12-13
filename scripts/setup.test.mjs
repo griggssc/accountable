@@ -1,6 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
-import { LOCKFILE_MARGIN_MS, afterFailedInstall, commandFor, needsInstall, nodeProblem, uvProblem } from "./setup.mjs";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import {
+  LOCKFILE_MARGIN_MS,
+  afterFailedInstall,
+  commandFor,
+  loadSettings,
+  needsInstall,
+  nodeProblem,
+  uvProblem,
+} from "./setup.mjs";
 
 describe("nodeProblem", () => {
   it("accepts Node 24 and later", () => {
@@ -67,6 +79,45 @@ describe("afterFailedInstall", () => {
 
   it("stops when there's nothing installed", () => {
     expect(afterFailedInstall(false).stop).toBe(true);
+  });
+});
+
+describe("loadSettings", () => {
+  const names = ["ACCOUNTABLE_TEST_UNSET", "ACCOUNTABLE_TEST_SET", "ACCOUNTABLE_TEST_EMPTY"];
+  let folder;
+  let file;
+
+  beforeEach(() => {
+    folder = mkdtempSync(path.join(tmpdir(), "accountable-settings-"));
+    file = path.join(folder, "settings");
+    writeFileSync(file, names.map((name) => `${name}=from-file`).join("\n"));
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+    for (const name of names) delete process.env[name];
+  });
+
+  it("fills in a variable that isn't set", () => {
+    loadSettings(file);
+    expect(process.env.ACCOUNTABLE_TEST_UNSET).toBe("from-file");
+  });
+
+  it("never replaces a variable that's already set", () => {
+    process.env.ACCOUNTABLE_TEST_SET = "already";
+    loadSettings(file);
+    expect(process.env.ACCOUNTABLE_TEST_SET).toBe("already");
+  });
+
+  it("keeps a variable set to empty as empty, which is how npm test keeps the key out", () => {
+    process.env.ACCOUNTABLE_TEST_EMPTY = "";
+    loadSettings(file);
+    expect(process.env.ACCOUNTABLE_TEST_EMPTY).toBe("");
+  });
+
+  it("does nothing when there's no file", () => {
+    loadSettings(path.join(folder, "missing"));
+    expect(process.env.ACCOUNTABLE_TEST_UNSET).toBeUndefined();
   });
 });
 

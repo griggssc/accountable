@@ -4,6 +4,7 @@ import { RouterProvider } from "react-router/dom";
 
 import { MissingRecord } from "./components/MissingRecord";
 import { Shell } from "./components/Shell";
+import { crmTools } from "./crm/copilotTools";
 import { Contact } from "./crm/pages/Contact";
 import { Dashboard } from "./crm/pages/Dashboard";
 import { Contacts } from "./crm/pages/Contacts";
@@ -24,7 +25,7 @@ export const queryClient = new QueryClient({ defaultOptions: queryDefaults });
 
 function AppShell() {
   useMeta(); // Fetched early, because it never changes and forms need it straight away.
-  return <Shell />;
+  return <Shell tools={crmTools} />;
 }
 
 const router = createBrowserRouter([

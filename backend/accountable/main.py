@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
-from accountable import cli, db
+from accountable import cli, copilot, db
 from accountable.crm import schemas
 from accountable.crm.routers import activities, contacts, dashboard, deals, meta, organizations
 
@@ -52,5 +52,5 @@ async def unexpected_error(request: Request, error: Exception):
     return JSONResponse({"detail": "Something went wrong."}, status_code=500)
 
 
-for router in (meta, organizations, contacts, deals, activities, dashboard):
+for router in (meta, organizations, contacts, deals, activities, dashboard, copilot):
     app.include_router(router.router, prefix="/api")

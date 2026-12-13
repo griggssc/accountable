@@ -8,7 +8,7 @@ import { Field } from "../../components/Field";
 import { FormDialog } from "../../components/FormDialog";
 import { RecordPicker, type PickerOption } from "../../components/RecordPicker";
 import { todayIso } from "../../lib/dates";
-import { STAGES, STAGE_NAMES, isOpen } from "../deals";
+import { STAGES, STAGE_NAMES, isOpen, usualProbability } from "../deals";
 import {
   useContacts,
   useMeta,
@@ -87,10 +87,6 @@ export function DealForm(props: Props) {
   return <LoadedDealForm {...props} meta={meta.data} contacts={contacts.data} organizations={organizations.data} />;
 }
 
-function usualProbability(meta: Meta, stage: Stage) {
-  return meta.stages.find((item) => item.key === stage)?.probability;
-}
-
 function recordValues(record: Deal): Input {
   return {
     name: record.name,
@@ -117,7 +113,7 @@ function newDealValues(
     main_contact_id: defaultContactId ?? null,
     stage,
     value: "",
-    probability: String(usualProbability(meta, stage) ?? ""),
+    probability: String(usualProbability(meta.stages, stage) ?? ""),
     close_date: isOpen(stage) ? "" : todayIso(),
   };
 }
@@ -214,7 +210,7 @@ function useStageChange({ form, record, meta, startStage }: StageChange) {
 
   return function changeStage(stage: Stage) {
     const backToStart = record?.stage === stage;
-    const probability = backToStart ? record.probability : usualProbability(meta, stage);
+    const probability = backToStart ? record.probability : usualProbability(meta.stages, stage);
     if (probability !== undefined) setValue("probability", String(probability), { shouldValidate: true });
 
     // The date only changes on the way into or out of Won and Lost. Moving between

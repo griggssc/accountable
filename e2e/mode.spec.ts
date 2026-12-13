@@ -145,6 +145,8 @@ test("the button can be reached by Tab, shows a focus ring, and works with Enter
     await expect(sections.nth(index)).toBeFocused();
   }
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Copilot" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(modeButton(page)).toBeFocused();
   await expect(modeButton(page)).toHaveCSS("outline-color", FOCUS.light);
   await expect(modeButton(page)).toHaveCSS("outline-style", "solid");

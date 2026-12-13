@@ -42,7 +42,7 @@ The model comes from OpenRouter. The Copilot is the one part of Accountable that
 
 ## Changes
 
-- **CP12.** The Copilot makes four kinds of change and no others: moving a deal to another stage, logging a note, call or email on a contact or a deal, and marking a follow-up done.
+- **CP12.** The Copilot makes three kinds of change and no others: moving a deal to another stage, logging a note, call or email on a contact or a deal, and marking a follow-up done.
 - **CP13.** Before each change, a card in the conversation says what will happen, and nothing changes until the user presses its confirm button. Each change gets its own card, one at a time. Cancel makes no change, and also skips any other change the Copilot asked for in the same step.
 - **CP14.** A card's words come from the API, not from the model, so a card can't name the wrong record. A move names the deal, its current and new stage, and everything else that will change, such as "Close date will be set to today. Sam Carter will become a customer." A logged activity shows its type, its contact or deal, its text exactly as it will be saved, and any follow-up date. Marking a follow-up done shows its text, its contact or deal, and its date.
 - **CP15.** Changes follow the app's rules. A move follows S1 and puts the deal at the top of its new column (S9). A logged activity happens now. A deal already at that stage, or a follow-up that's done or doesn't exist, gets no card, and the Copilot is told why.
@@ -109,7 +109,7 @@ OpenRouter sometimes reports a provider's error inside a 200 reply, with a code 
 
 Each area brings its own tools, so `lib/copilot.ts` knows nothing about deals. The CRM's are in `crm/copilotTools.ts`, and `App.tsx` hands them to the shell. Each tool has a name, a description for the model, its arguments as a Zod schema, a label for its line, and what it runs. The schema gives both what the model is sent, through Zod's `z.toJSONSchema`, and the check on what the model sends back. A request that fails the check isn't run, and the model is told what was wrong.
 
-Look-ups return the API's own JSON. Lists are searched and filtered in the browser, as the tables are, and return at most 50 rows with the number found, so a large database can't overflow the model. Search matches the way T2 does: any text field, ignoring case.
+Look-ups return the API's own JSON. Lists are searched and filtered in the browser, as the tables are, and return at most 50 rows with the number found, so a large database can't overflow the model. They're in the tables' default order: deals by close date, earliest first, and organizations and contacts by name. Search matches the way T2 does: any text field, ignoring case. A tool that takes no arguments accepts none at all, because some models send nothing rather than `{}`.
 
 | Tool | Kind | Calls | Arguments |
 |---|---|---|---|
@@ -123,7 +123,7 @@ Look-ups return the API's own JSON. Lists are searched and filtered in the brows
 | `log_activity` | Change | `POST /activities` | Contact id or deal id, type, description, optional follow-up date |
 | `mark_follow_up_done` | Change | `PATCH /activities/{id}` | Activity id |
 
-A change runs in two parts. First it reads what its card needs from the API: for a move, the deal, its main contact and the usual probabilities; for a logged activity, the contact or deal; and for marking done, the dashboard's follow-ups, since there's no route for one activity. Then, once the user confirms, it saves. An error from the API, such as a missing record or a field message, goes back to the model as the tool's result, so it can try again or explain.
+A change runs in two parts. First it reads what its card needs from the API: for a move, the deal, its main contact and the usual probabilities; for a logged activity, the contact or deal; and for marking done, the dashboard's follow-ups, since there's no route for one activity. Then, once the user confirms, it saves. A move saves only the new stage, so the backend applies S1 and S9 as it does for the deal form. An error from the API, such as a missing record or a field message, goes back to the model as the tool's result, so it can try again or explain.
 
 ## Frontend
 
@@ -166,12 +166,12 @@ A change runs in two parts. First it reads what its card needs from the API: for
 ```
 
 - **Button:** in the top bar, just before the mode button. It shows lucide-react's Sparkles icon and the word Copilot, shaped like a section link, and takes the page color on hover and while the panel is open. It tells screen readers whether the panel is open.
-- **Panel:** 400px wide, on the right, lined up with the top bar's right edge, 12px below the top bar and 12px above the bottom of the window. It's in the raised color, with the panel radius and the dialog shadow, because it floats over the rest, and it fades in as a dialog does. The conversation scrolls by itself, and the box to type in stays at the bottom.
+- **Panel:** 400px wide, on the right, lined up with the top bar's right edge, 12px below the top bar and 12px above the bottom of the window. It's an HTML `dialog` that isn't modal, so it has no veil and the page behind it keeps working. It's in the raised color, with the panel radius and the dialog shadow, because it floats over the rest, and it fades in as a dialog does. The conversation scrolls by itself, and the box to type in stays at the bottom.
 - **Heading:** "Copilot", as a section heading, with New conversation and Close as icon buttons beside it. Under it, the OpenRouter line in muted ink.
 - **Conversation:** the user's messages sit on the right, on the page color, rounded like cards. Answers sit on the left in ink, with no backing. Tool lines are in muted ink at label size, after a search icon for a look-up or a pencil icon for a change. While the Copilot waits for the model, a muted line says "Working on it". Nothing animates.
 - **Cards:** on the page color, rounded like cards, with the confirm button in the primary style and Cancel as a secondary button. When a card appears, focus moves to the card itself and not its confirm button, so a stray Enter can't confirm a change. Once it's answered, its buttons give way to a line saying what happened.
 - **Problems** show in the conversation in the Raspberry text color, which meets the contrast rule on the raised surface in both modes.
-- **Box:** a text box on the page color that grows to five lines, with Send as a primary icon button. Before the first question, the conversation says what the Copilot can do.
+- **Box:** a text box on the page color that grows to five lines, with Send as a primary icon button. Its focus ring goes round the whole box, which is what looks like the input. Before the first question, the conversation says what the Copilot can do.
 - **Keyboard:** everything in the panel can be reached with Tab. Escape closes the panel and puts focus back on the Copilot button. The conversation is a live region, so a screen reader reads out each new line.
 
 ## Words
@@ -187,7 +187,8 @@ A change runs in two parts. First it reads what its card needs from the API: for
 | Move card | Move Acme renewal from Negotiation to Won? Close date will be set to today. Probability will be 100%. Sam Carter will become a customer. Buttons: Move deal, Cancel. |
 | Activity card | Log a note on Acme renewal? Then its text, and "Follow-up: Dec 19, 2026" if it has one. Buttons: Log note, Log call or Log email, and Cancel. |
 | Follow-up card | Mark this follow-up done? Send revised quote, on Acme renewal, due Dec 3, 2026. Buttons: Mark done, Cancel. |
-| After a card | Marked as Won. Close date set to today. Sam Carter is now a customer. Note logged. Follow-up marked done. Cancelled, so nothing changed. |
+| Tool lines | Looked at the dashboard. Looked up late deals at Proposal matching "Acme" closing Dec 1 to Dec 31, 2026. Looked up leads. Looked up the timeline of deal 14. Prepared to move deal 14 to Won. Prepared to log an email on contact 5. Prepared to mark follow-up 31 done. |
+| After a card | Marked as Won. Close date set to today. Sam Carter is now a customer. Moved from Proposal to Negotiation, for a move to an open stage. Note logged. Call logged. Email logged. Follow-up marked done. Cancelled, so nothing changed. Couldn't save this, so nothing changed. |
 | `no_key` | Copilot needs an OpenRouter key. Add OPENROUTER_API_KEY to the .env file, then restart Accountable. |
 | `bad_key` | OpenRouter didn't accept the key. Check OPENROUTER_API_KEY in the .env file, then restart Accountable. |
 | `limit` | The free models' limit has been reached. Wait a minute and try again. If it still fails, today's limit is used up. |

@@ -58,6 +58,14 @@ export function runSync(name, args, options = {}) {
   return spawnSync(command, commandArgs, { cwd: ROOT, stdio: "inherit", ...options });
 }
 
+/**
+ * Loads the settings file, such as the Copilot's key, into this process's environment.
+ * A variable that's already set, even to empty, stays as it is: that's how npm test keeps the key out.
+ */
+export function loadSettings(file = path.join(ROOT, ".env")) {
+  if (existsSync(file)) process.loadEnvFile(file);
+}
+
 function timeOf(file) {
   return existsSync(file) ? statSync(file).mtimeMs : null;
 }

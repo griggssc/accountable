@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import cases from "../../../shared/expected-revenue-cases.json";
-import { applyMove, boardTotals, columns, expectedRevenue, figures, isLate, moveMessage, slideSteps } from "./deals";
+import {
+  STAGES,
+  applyMove,
+  boardTotals,
+  columns,
+  expectedRevenue,
+  figures,
+  isLate,
+  moveForecast,
+  moveMessage,
+  slideSteps,
+  usualProbability,
+} from "./deals";
 import type { Deal, Meta, MoveResult, Stage } from "./queries";
 
 const TODAY = "2026-10-31";
@@ -214,5 +226,69 @@ describe("moveMessage", () => {
 
   it("has nothing to say about any other move", () => {
     expect(moveMessage(result("proposal", null, null))).toBeNull();
+  });
+});
+
+describe("usualProbability", () => {
+  it("gives each stage's usual probability", () => {
+    expect(STAGES.map((stage) => usualProbability(USUAL, stage))).toEqual([5, 20, 40, 70, 100, 0]);
+  });
+
+  it("has none when the stages haven't been read", () => {
+    expect(usualProbability([], "won")).toBeUndefined();
+  });
+});
+
+describe("moveForecast", () => {
+  const acme = deal(7, "negotiation", 0, { name: "Acme renewal", close_date: "2026-12-15" });
+  const sam = { name: "Sam Carter", status: "qualified" as const };
+
+  it("says a move to Won closes it today and makes the main contact a customer", () => {
+    const forecast = moveForecast(acme, "won", USUAL, sam);
+    expect(forecast.question).toBe("Move Acme renewal from Negotiation to Won?");
+    expect(forecast.changes).toEqual([
+      "Close date will be set to today.",
+      "Probability will be 100%.",
+      "Sam Carter will become a customer.",
+    ]);
+  });
+
+  it("names no one when there's no main contact, or they're already a customer", () => {
+    const expected = ["Close date will be set to today.", "Probability will be 100%."];
+    expect(moveForecast(acme, "won", USUAL, null).changes).toEqual(expected);
+    expect(moveForecast(acme, "won", USUAL, { ...sam, status: "customer" }).changes).toEqual(expected);
+  });
+
+  it("says a move to Lost closes it today and leaves the contact alone", () => {
+    expect(moveForecast(acme, "lost", USUAL, sam).changes).toEqual([
+      "Close date will be set to today.",
+      "Probability will be 0%.",
+    ]);
+  });
+
+  it("says a move to an open stage changes only the probability", () => {
+    const forecast = moveForecast(acme, "proposal", USUAL, sam);
+    expect(forecast.question).toBe("Move Acme renewal from Negotiation to Proposal?");
+    expect(forecast.changes).toEqual(["Probability will be 40%."]);
+  });
+
+  it("says what a win changed in the board's own words once it's saved", () => {
+    const saved = { ...acme, stage: "won" as const, close_date: TODAY };
+    expect(moveForecast(acme, "won", USUAL, sam).afterSave(saved)).toBe(
+      moveMessage({ deal: saved, changes: { close_date: TODAY, new_customer: "Sam Carter" } }),
+    );
+    expect(moveForecast(acme, "won", USUAL, sam).afterSave(saved)).toBe(
+      "Marked as Won. Close date set to today. Sam Carter is now a customer.",
+    );
+  });
+
+  it("says what a loss changed once it's saved", () => {
+    const saved = { ...acme, stage: "lost" as const, close_date: TODAY };
+    expect(moveForecast(acme, "lost", USUAL, sam).afterSave(saved)).toBe("Marked as Lost. Close date set to today.");
+  });
+
+  it("says where an open move went once it's saved", () => {
+    const saved = { ...acme, stage: "proposal" as const };
+    expect(moveForecast(acme, "proposal", USUAL, sam).afterSave(saved)).toBe("Moved from Negotiation to Proposal.");
   });
 });

@@ -3,7 +3,7 @@
 import net from "node:net";
 import path from "node:path";
 
-import { ROOT, setup, start } from "./setup.mjs";
+import { ROOT, loadSettings, setup, start } from "./setup.mjs";
 
 const webPort = Number(process.env.ACCOUNTABLE_WEB_PORT ?? 5173);
 const apiPort = Number(process.env.ACCOUNTABLE_API_PORT ?? 8765);
@@ -48,6 +48,7 @@ async function waitUntilReady(isRunning) {
 }
 
 setup();
+loadSettings();
 await stopIfTaken(webPort);
 await stopIfTaken(apiPort);
 

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { queryDefaults } from "../App";
-import { user } from "../test-utils";
+import { mockApi, user } from "../test-utils";
 import { Shell } from "./Shell";
 
 const SECTIONS = ["Dashboard", "Organizations", "Contacts", "Deals", "Pipeline"];
@@ -98,5 +98,66 @@ describe("the top bar", () => {
 
     expect(screen.getByRole("main").textContent).toBe("The pipeline page");
     expect(currentSections()).toEqual(["Pipeline"]);
+  });
+});
+
+describe("the Copilot", () => {
+  const bar = () => within(screen.getByRole("banner"));
+  const copilotButton = () => bar().getByRole("button", { name: "Copilot" });
+  const panel = () => screen.queryByRole("dialog", { name: "Copilot" });
+
+  it.each(["/", "/organizations", "/contacts", "/deals", "/pipeline", "/deals/7"])(
+    "has its button just before the mode button at %s",
+    (path) => {
+      openAt(path);
+      expect(copilotButton().nextElementSibling).toBe(bar().getByRole("button", { name: "Switch to dark mode" }));
+    },
+  );
+
+  it("opens and closes from its button, which says whether it's open", async () => {
+    openAt("/");
+    expect(panel()).toBeNull();
+    expect(copilotButton().getAttribute("aria-expanded")).toBe("false");
+
+    await user().click(copilotButton());
+    expect(panel()).toBeTruthy();
+    expect(copilotButton().getAttribute("aria-expanded")).toBe("true");
+
+    await user().click(copilotButton());
+    expect(panel()).toBeNull();
+    expect(copilotButton().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("closes on Escape inside it, and puts focus back on its button", async () => {
+    openAt("/");
+    await user().click(copilotButton());
+    await user().keyboard("{Escape}");
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(copilotButton());
+  });
+
+  it("closes from its Close button, and puts focus back on its button", async () => {
+    openAt("/");
+    await user().click(copilotButton());
+    await user().click(screen.getByRole("button", { name: "Close Copilot" }));
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(copilotButton());
+  });
+
+  it("keeps the conversation after a change of page, and after closing and opening again", async () => {
+    mockApi({ "POST /copilot": { message: { content: "Two deals.", tool_calls: null } } });
+    openAt("/");
+    await user().click(copilotButton());
+    await user().type(screen.getByRole("textbox", { name: "Ask a question" }), "How many deals?{Enter}");
+    expect(await screen.findByText("Two deals.")).toBeTruthy();
+
+    await user().click(sections().getByRole("link", { name: "Pipeline" }));
+    expect(screen.getByRole("main").textContent).toBe("The pipeline page");
+    expect(within(panel()!).getByText("Two deals.")).toBeTruthy();
+
+    await user().click(copilotButton());
+    await user().click(copilotButton());
+    expect(within(panel()!).getByText("How many deals?")).toBeTruthy();
+    expect(within(panel()!).getByText("Two deals.")).toBeTruthy();
   });
 });

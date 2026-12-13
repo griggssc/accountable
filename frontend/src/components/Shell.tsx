@@ -1,9 +1,13 @@
+import { Sparkles } from "lucide-react";
+import { useRef, useState } from "react";
 import { NavLink, Outlet } from "react-router";
 import { Toaster } from "sonner";
 
+import type { Tool } from "../lib/copilot";
 import { formatDate } from "../lib/dates";
 import { useToday } from "../lib/useToday";
 import { ConnectionMessage } from "./ConnectionMessage";
+import { Copilot } from "./Copilot";
 import { Icon, type IconName } from "./Icon";
 import { ModeButton } from "./ModeButton";
 
@@ -15,8 +19,17 @@ const SECTIONS: { to: string; label: string; icon: IconName }[] = [
   { to: "/pipeline", label: "Pipeline", icon: "pipeline" },
 ];
 
-export function Shell() {
+/** Each business area brings its own Copilot tools, so the shell is handed them. */
+export function Shell({ tools = [] }: { tools?: Tool[] }) {
   const today = useToday();
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const copilotButton = useRef<HTMLButtonElement>(null);
+
+  function closeCopilot() {
+    setCopilotOpen(false);
+    copilotButton.current?.focus();
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       <header className="mx-5 mt-3 flex h-14 flex-none items-center gap-7 rounded-panel bg-panel pr-[18px] pl-5">
@@ -39,6 +52,19 @@ export function Shell() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-3">
+          <button
+            ref={copilotButton}
+            type="button"
+            aria-expanded={copilotOpen}
+            aria-controls="copilot"
+            onClick={() => setCopilotOpen(!copilotOpen)}
+            className={`flex h-9 items-center gap-[7px] rounded-control px-3 font-medium hover:bg-page ${
+              copilotOpen ? "bg-page" : ""
+            }`}
+          >
+            <Sparkles size={17} aria-hidden="true" />
+            Copilot
+          </button>
           <ModeButton />
           <span className="num text-[13px] text-muted">{formatDate(today)}</span>
         </div>
@@ -47,6 +73,7 @@ export function Shell() {
       <main className="flex min-h-0 flex-1 flex-col">
         <Outlet />
       </main>
+      <Copilot open={copilotOpen} tools={tools} onClose={closeCopilot} />
       <Toaster position="bottom-center" toastOptions={{ className: "font-sans" }} />
     </div>
   );

@@ -163,6 +163,10 @@ export async function runChecks({ withCodeChecks, withBrowserTests, failuresOnly
   const env = {
     ...process.env,
     ACCOUNTABLE_DB: report("test.db"),
+    // Empty, not missing, so the copies of the app that tests start through npm run dev
+    // keep them empty when they load the settings file, and no test reaches a real model.
+    OPENROUTER_API_KEY: "",
+    OPENROUTER_MODEL: "",
     // Kept between runs to save filling it each time, and apart from the cache npm run dev uses.
     ACCOUNTABLE_VITE_CACHE: path.join(ROOT, "node_modules", ".vite-test"),
   };
